@@ -3,8 +3,8 @@ a second, 2.00 is 25. The figures vary by about 2 % between runs. Window 256x176
 and sounds. The march aims at 3 frames; the fight with the boss, which does not scroll, at 2.
 
 stage                          1     2     3     4     5     6     7     8
-always scrolling and firing  3.00  3.01  3.01  3.01  3.03  3.05  3.03  3.03
-boss, firing                 2.00  2.09  2.00  2.06  2.46  2.00  2.20  2.01
+always scrolling and firing  3.01  3.00  3.00  3.01  3.01  3.00  3.04  3.03
+boss, firing                 2.00  2.09  2.00  2.04  2.28  2.00  2.10  2.00
 
 The fight, T-states an update, firing, without waiting (two frames: 141,816):
 before                       130k  165k  129k  148k  178k  149k  163k  144k

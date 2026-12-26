@@ -44,6 +44,21 @@ f_end:  call f_clear                    ; the music of the crown goes on
         ld a,16
         call blob
         ld hl,x_end
+        call page_text
+        ld b,60
+        call f_wait
+        ld bc,700                       ; fifteen seconds in all, or until space is pressed
+.t:     halt
+        call f_space
+        jr c,.pic
+        dec bc
+        ld a,b
+        or c
+        jr nz,.t
+.pic:   call f_clear                    ; and the wizard before the dawn, with the same music
+        ld a,29
+        ld b,152
+        call f_image
 .text:  call page_text
         ld b,60
         call f_wait
@@ -1517,6 +1532,47 @@ f_clear: ld hl,$5800                    ; colours first
         djnz .l
         ret
 
+; the end of a line of PAGE_TEXT in the rows B and B + 1: with the bit 6, half a cell to the right
+line_end: bit 6,b
+        ret z
+        push hl
+        ld e,2                          ; small letters move 2 pixels, big ones 4 in their two rows
+        bit 7,b
+        jr z,.one
+        ld e,4
+        call .row
+        inc b
+.one:   call .row
+        pop hl
+        ret
+.row:   push bc
+        ld a,b
+        and 24
+        or $40
+        ld h,a
+        ld a,b
+        rrca
+        rrca
+        rrca
+        and $E0
+        ld l,a
+        ld c,8
+.ln:    ld d,e
+.px:    ld b,32
+        or a
+.by:    rr (hl)
+        inc l
+        djnz .by
+        ld a,l
+        sub 32
+        ld l,a
+        dec d
+        jr nz,.px
+        inc h
+        dec c
+        jr nz,.ln
+        pop bc
+        ret
 ; lines of text at HL: row (+128, twice as big), column, colour, letters, 255; 255 after the last
 page_eol: call line_end
 page_text: ld a,(hl)

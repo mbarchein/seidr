@@ -3,7 +3,7 @@ import math, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import art as A, bosses as BS, music as M, stages as ST
 out = sys.argv[1]; put = lambda n, d: open(f"{out}/{n}", "wb").write(d); txt = lambda n, s: open(f"{out}/{n}", "w").write(s)
-FRONT_ROOM = 3560
+FRONT_ROOM = 3630
 # --- graphics ready to draw, by bank; the boss of each stage is made in bank 6 as it begins
 old = A.base(out, 32, 22, "crowd"); S = A.SPRITES
 S["catapult"] = [[d[0], d[1], d[1]] for d in S["catapult"]]; S["boss"] = None
@@ -64,6 +64,7 @@ for k, (name, boss, _, _, mix, _, roam, light, wait, hard, dmg, _) in enumerate(
 subprocess.run([sys.executable, "tools/loading.py", out + "/loading.scr"], check=True); scr = open(out + "/loading.scr", "rb").read(); raw["logo"] = cols(b"".join(scr[a:a + 32] for y in range(128) for a in [(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2]), 32) + scr[6144:6656] + b"".join(FIXED.values())
 fallen = open("tools/fallen.bin", "rb").read()                                       # the defeat: picture, colours, text
 raw["fallen"] = cols(fallen[:2560], 32) + fallen[2560:] + page((12, RED, "THE LIGHT IS GONE", 1), (17, CYA, "THE EMPEROR HOLDS YOUR SOUL", 0))
+dawn = open("tools/horizon.bin", "rb").read(); raw["horizon"] = cols(dawn[:4864], 32) + dawn[4864:] + page((20, CYA, "NO CROWN. NO MASTER. ONLY THE DAWN.", 0)); assert len(raw["horizon"]) <= 5632        # after the end
 for k in range(11): raw[f"tune{k}"] = M.packed_tune(k)
 def pack(n):
     put(n, raw[n]); subprocess.run(["zx0", "-f"] + (["-q"] if "--quick" in sys.argv else []) + [f"{out}/{n}", f"{out}/{n}.zx0"], check=True, stdout=subprocess.DEVNULL); return open(f"{out}/{n}.zx0", "rb").read()
@@ -73,7 +74,7 @@ for n in sorted(packed, key=lambda n: -len(packed[n])):                         
     room = {b: 16384 - A.BASE.get(b, 0) - len(d) - len(packed[n]) for b, d in banks.items()}; b = min((b for b in room if room[b] >= 0), key=room.get, default=None); assert b is not None, (n, len(packed[n]), room)
     at[n] = b, 0xC000 + A.BASE.get(b, 0) + len(banks[b]); banks[b] += packed[n]
 for b, d in banks.items(): put(f"bank{b}.bin", bytes(d))
-txt("blobs.inc", f"blobs:\n" + "".join(f" db {at[n][0]}\n dw {at[n][1]}\n" for n in [f"stage{k}" for k in range(8)] + [f"boss{k}" for k in range(8)] + ["logo"] + [f"tune{k}" for k in range(11)] + ["fallen"])); pos = 4608; W = lambda L: ",".join(map(str, L)); L = [f"FRONT equ {front}\nFRONT_END equ {front + FRONT_ROOM}\n"]
+txt("blobs.inc", f"blobs:\n" + "".join(f" db {at[n][0]}\n dw {at[n][1]}\n" for n in [f"stage{k}" for k in range(8)] + [f"boss{k}" for k in range(8)] + ["logo"] + [f"tune{k}" for k in range(11)] + ["fallen", "horizon"])); pos = 4608; W = lambda L: ",".join(map(str, L)); L = [f"FRONT equ {front}\nFRONT_END equ {front + FRONT_ROOM}\n"]
 for n, d in FIXED.items(): L.append(f"{n} equ ring+{pos}\n"); pos += len(d)
 assert pos <= 5632; txt("front.inc", "".join(L)); txt("texts.inc", "font: db " + ",".join(str(v << 1) for c in CH for v in F[c]) + f"\nwalk4: dw {W(walk4)}\npose: dw {W(pose)}\nfall equ {fall}\n")
 print("packed", sum(map(len, packed.values())), "free by bank", {b: 16384 - A.BASE.get(b, 0) - len(d) for b, d in banks.items()})

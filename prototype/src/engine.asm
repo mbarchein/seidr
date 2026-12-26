@@ -152,47 +152,6 @@ unpack_from: call page
         call unpack
         ld a,4
         jp page
-; the end of a line of PAGE_TEXT in the rows B and B + 1: with the bit 6, half a cell to the right
-line_end: bit 6,b
-        ret z
-        push hl
-        ld e,2                          ; small letters move 2 pixels, big ones 4 in their two rows
-        bit 7,b
-        jr z,.one
-        ld e,4
-        call .row
-        inc b
-.one:   call .row
-        pop hl
-        ret
-.row:   push bc
-        ld a,b
-        and 24
-        or $40
-        ld h,a
-        ld a,b
-        rrca
-        rrca
-        rrca
-        and $E0
-        ld l,a
-        ld c,8
-.ln:    ld d,e
-.px:    ld b,32
-        or a
-.by:    rr (hl)
-        inc l
-        djnz .by
-        ld a,l
-        sub 32
-        ld l,a
-        dec d
-        jr nz,.px
-        inc h
-        dec c
-        jr nz,.ln
-        pop bc
-        ret
 ; things of the scenes of src/front.asm, here because its bank is full
 c_cues: dw 64,256,384,C_BACK,896,C_FIRE,1536,1680 ; when the states 5 to 12 end
 ; one step of A towards C, D the heading if it is over it and E if under; Z: there already

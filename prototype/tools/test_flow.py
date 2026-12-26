@@ -57,6 +57,6 @@ try:
                 check("  the wizard goes to it and stands there", pos.get(8) == (112, 96), pos); check("  steps back", pos.get(11) == (112, 160)); check("  sixteen shots of six kinds, and the crown cracks", kinds >= {6, 11, 13, 14, 15, 16} and len(shots) == 16 and cracked != whole, (kinds, len(shots)))
                 late = {k: cue.get(k, 9999) - v for k, v in {6: 64, 7: 256, 8: 384, 9: 640, 10: 896, 11: 1034, 12: 1536, 2: 1680, 3: 1824}.items()}; check("  each thing on its bar", all(-4 <= v <= 6 for v in late.values()), late); off = [c - 1034 - 32 * k for k, c in enumerate(shots)]; check("  each shot on its beat", all(0 <= v <= 6 for v in off), off)
                 check("  his light and his life do not go down", g("glow") >= 20 and g("life") > 30, (g("glow"), g("life")))
-                check("  and the page of the end", until(lambda: g("stage") == 8 and not running(), 25), round(clock() / 50, 1)); time.sleep(2); space(); time.sleep(1); check("  no page of defeat: the title is next", not running()); space(); check("  and another game begins", until(running) and g("lives") == 3)
+                check("  and the page of the end", until(lambda: g("stage") == 8 and not running(), 25), round(clock() / 50, 1)); time.sleep(2); space(); time.sleep(2.5); space(); time.sleep(1); check("  no page of defeat: the title is next", not running()); space(); check("  and another game begins", until(running) and g("lives") == 3)
 finally: zx.close()
 print(what, "PASS" if not fails else "FAIL"); sys.exit(bool(fails))

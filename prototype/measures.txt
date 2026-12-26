@@ -1,11 +1,19 @@
-Frames of 1/50 s an update (tools/measure.py, ZEsarUX 13.0; 3.00 is 16.7 fps; the
-figures vary by about 2 % between runs). Window 256x176, music playing.
+Frames of 1/50 s an update (tools/measure.py STAGE, ZEsarUX 13.0; 3.00 is 16.7 fps;
+the figures vary by about 2 % between runs). Window 256x176, music and sounds.
 
-                    march, 6 enemies   Garmr and 2 troopers
-demo mode                 3.01                3.01
-always scrolling          2.99                3.11 (bosses never scroll)
-no scroll                 2.96                2.99
-ring of fire              2.94                3.06
-dragon                    2.94                3.12
+stage                          1     2     3     4     5     6     7     8
+always scrolling and firing  3.01  3.02  3.02  3.01  3.05  3.05  3.06  3.03
+boss, firing                 2.99  2.99  3.01  3.01  2.99  3.01  3.01  3.01
+
+T-states an update, six enemies, without waiting for the frame (three frames: 212,724):
+
+                              before      now
+still, alone                  26,900   21,600
+still, six enemies           131,400   74,000
+scroll, six enemies          201,700  188,300
+scroll, enemies and fire     216,200  196,800 (210,000 with three times the fire)
+
+Tried and dropped: copying only the tiles that are not blank. With these maps it
+costs more than copying the whole window (184,000 T against 149,000, no enemies).
 
 Commando (Elite, 1985) on the same emulator: 4 to 5 frames an update.

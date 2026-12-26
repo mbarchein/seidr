@@ -145,7 +145,7 @@ STAGES = [
  ("THE SIEGE CAMP", "VOLUNDR", t((BLANK, YEL, 0), (DUST, YEL, 0), (TENT, WHI, ST), (BARREL, YEL, S1), (RUT, GRN, 0), (BONES, WHI, 0), (STOCKADE, YEL, ST), (TUFT, GRN, 0), (BLAZE, RED, S1), (BANNER, RED, 0), (S.CANDLE, YEL, S1), (FENCE, YEL, S1), (CRACK, YEL, 0)),
   camp, [5, 1, 4, 1, 2, 1, 1, 4], (1, 2, 2), 4, 13, 5, 1, 400, 6),
  ("THE SANCTUARY", "BALDR", t((BLANK, YEL, 0), (DUST, YEL, 0), (COLUMN, WHI, ST), (ALTAR, YEL, S1), (STAR, YEL, 0), (BONES, WHI, 0), (BRICK, YEL, ST), (SLAB, YEL, 0), (VEIL, CYA, S1), (S.CANDLE, YEL, S1), (STATUE, WHI, ST), (CRACK, YEL, 0), (EMBER, YEL, 0)),
-  sanctuary, [3, 4, 3, 2, 4, 1, 3, 2], (3, 2, 3), 4, 12, 1, 2, 370, 7),
+  sanctuary, [3, 4, 3, 2, 1, 1, 3, 2], (3, 2, 3), 4, 12, 1, 2, 370, 7),
  ("THE CITADEL", "THE EMPEROR", t((BLANK, MAG, 0), (DUST, MAG, 0), (STATUE, WHI, ST), (COLUMN, CYA, ST), (CARPET, RED, 0), (BONES, WHI, 0), (BLOCK, MAG, ST), (SLAB, MAG, 0), (WATER, BLU, S1), (BANNER, RED, 0), (TORCH, YEL, S1), (CRACK, MAG, 0), (CHAIN, CYA, 0)),
   citadel, [4, 3, 1, 5, 2, 4, 1, 3], (3, 1, 2), 4, 11, 0, 2, 340, 8)]
 # out of the light things lose their colour; the floor only its brightness: enemies must be seen

@@ -7,14 +7,21 @@ sk = json.load(open(os.path.join(G, "sketches.json"))); e = html.escape
 # fixed references; B-012 and B-013 (the old narrow windows) are retired
 REF = {"files/troops.png": 9, "files/bosses.png": 10, "files/grid.png": 11, "files/roses.png": 14, "files/tiles.png": 15, **{f"files/stage{n}.png": n for n in range(1, 9)}}
 for s in sk: s["ref"] = f"B-{REF[s['file']]:03d}"
-MARCH = [("march", "The march", "Eight-way movement, solid terrain, guards behind parapets, traps and food.")]
+MARCH = [("stage1", "1. The dungeons", "Cells with bars, chains and torches. Lancers and archers."),
+         ("stage2", "2. The burning village", "Thatched houses on fire. The first riders."),
+         ("stage3", "3. The coven woods", "Firs, standing stones and ritual circles. Rival mages."),
+         ("stage4", "4. The stave church", "Graves outside; pews, columns and stained glass inside."),
+         ("stage5", "5. The frozen fjord", "Ice floes, ships and spires of ice. Riders on the ice."),
+         ("stage6", "6. The siege camp", "Tents, stockades and the catapults."),
+         ("stage7", "7. The sanctuary", "Columns, altars and veils of light. Mages in number."),
+         ("stage8", "8. The citadel", "The red carpet to the throne. Every kind of enemy.")]
 POWERS = [("fire", "1. Ring of fire", "Eight flames leave the wizard and burn every shot in the air."), ("death", "2. Sudden death", "Kills every trooper in view; a boss loses a large part of its life."), ("dragon", "3. Dragon", "Flies over the field and burns every row it crosses."),
           ("frost", "4. Frost", "Troops, guards and bosses stand still for about five seconds."), ("poison", "5. Poison cloud", "Stays two tiles ahead and kills whoever remains inside."), ("double", "6. Double", "Mirrors the wizard, fires with him and draws half of the attacks.")]
-FOES = [("infantry", "Lancer", "Rushes at the wizard or throws the spear."), ("archer", "Archer", "Straight arrow, the fastest shot."), ("mage", "Rival mage", "An orb that turns after the wizard."), ("horse", "Rider", "Long gallop and a spinning axe."), ("catapult", "Catapult", "A boulder over the troops; a mark shows where it will fall.")]
-BOSSES = [("garmr", "Garmr", "Fan of three flames and a charge."), ("starkadr", "Starkaðr", "Rings of axes and bursts of spears."), ("julebukk", "Julebukk", "Charges, then two orbs that close in from both sides."), ("gullveig", "Gullveig", "Rain and spiral of fire."),
-          ("jormungandr", "Jörmungandr", "Fan of five and a wall of venom with one gap."), ("volundr", "Völundr", "A hammer that returns and boulders."), ("baldr", "Baldr", "Rings and spirals of stars."), ("emperor", "The emperor", "Bursts of spears, paired orbs and a charge.")]
+BOSSES = [("boss1", "Garmr", "Fan of three flames and a charge."), ("boss2", "Starkaðr", "Rings of axes and bursts of spears."), ("boss3", "Julebukk", "Charges, then two orbs that close in from both sides."), ("boss4", "Gullveig", "Rain and spiral of fire."),
+          ("boss5", "Jörmungandr", "Fan of five and a wall of venom with one gap."), ("boss6", "Völundr", "A hammer that returns and boulders."), ("boss7", "Baldr", "Rings and spirals of stars."), ("boss8", "The emperor", "Bursts of spears, paired orbs and a charge.")]
 SONGS = [("title", "The rite", "Drums of hide, bronze horns, throat singing and chant."), ("stage", "The march", "The rite again, which breaks into blast beats and tremolo guitars, then a slow doom passage with the choir."), ("boss", "The boss", "Black metal from the first bar; the choir enters over the half-time section.")]
-VID = {k: i + 1 for i, (k, *_) in enumerate(MARCH + POWERS + FOES + BOSSES)}
+# V-002 to V-007 powers and V-013 to V-020 bosses as before; V-001 (the test level) and V-008 to V-012 (one enemy each) are retired
+VID = {**{k: i + 2 for i, (k, *_) in enumerate(POWERS)}, **{k: i + 13 for i, (k, *_) in enumerate(BOSSES)}, **{k: i + 21 for i, (k, *_) in enumerate(MARCH)}}
 CSS = """:root{color-scheme:dark;--bg:#111;--card:#1b1b1b;--line:#333;--fg:#ddd;--dim:#999;--hi:#ff0;--acc:#0ff}
 *{box-sizing:border-box;min-width:0}body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;margin:0}
 header{padding:1em 1.5em .4em}h1{color:var(--hi);margin:0;font-size:1.6em}.meta{color:var(--dim);font-size:13px}
@@ -31,7 +38,7 @@ main{padding:1.2em 1.5em}section{display:none}section.on{display:block}
 .bar{margin:0 0 1em;display:flex;gap:.4em;flex-wrap:wrap;align-items:center}button,.btn{background:#234;color:#fff;border:1px solid #456;border-radius:5px;padding:.6em 1em;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
 button[aria-pressed=true]{background:#063;border-color:#2a6}iframe{width:100%;height:82vh;border:1px solid var(--line);background:#000}a:focus-visible,button:focus-visible{outline:2px solid var(--acc)}
 audio{width:100%}@media(max-width:600px){header,main{padding-inline:16px}nav{padding-inline:16px}}"""
-JS = """{const T=[...document.querySelectorAll('nav a')],show=()=>{let id=location.hash.slice(1);if(!T.some(a=>a.hash==='#'+id))id='stages';
+JS = """{const T=[...document.querySelectorAll('nav a')],show=()=>{let id=location.hash.slice(1);if(!T.some(a=>a.hash==='#'+id))id='march';
 T.forEach(a=>a.classList.toggle('on',a.hash==='#'+id));document.querySelectorAll('main>section').forEach(s=>{const on=s.id===id;s.classList.toggle('on',on);
 s.querySelectorAll('iframe[data-src]').forEach(f=>{if(on&&!f.src)f.src=f.dataset.src;else if(!on&&f.id==='emu')f.removeAttribute('src')})})};
 addEventListener('hashchange',show);show();
@@ -47,12 +54,11 @@ def page(local):
     s = lambda t, grid=False: "".join(card(k["ref"], k["title"], k["desc"], k["file"], k["w"] // 8 if grid else 0, k["h"] // 8 if grid else 0) for k in sk if k["tab"] == t)
     vids = lambda L: BAR + "<div class='g'>" + "".join(card(f"V-{VID[k]:03d}", t, d, f"files/v_{k}.png", 32, 24) for k, t, d in L) + "</div>"
     songs = "".join(f"<div class='card'><span class='ref'>M-{i + 1:03d}</span> {e(t)}<p>{e(d)}</p><audio controls loop preload='none' src='files/{k}.wav'></audio></div>" for i, (k, t, d) in enumerate(SONGS))
-    tabs = [("stages", "Stages", 8, BAR + f"<div class='g'>{s('stages', True)}</div>"), ("march", "In play", 1, vids(MARCH)), ("powers", "Powers", 6, vids(POWERS)), ("foes", "Enemies", 5, vids(FOES)), ("bosses", "Bosses", 8, vids(BOSSES)),
+    tabs = [("stages", "Sketches", 8, BAR + f"<div class='g'>{s('stages', True)}</div>"), ("march", "In play", 8, vids(MARCH)), ("powers", "Powers", 6, vids(POWERS)), ("bosses", "Bosses", 8, vids(BOSSES)),
             ("loading", "Loading screen", 1, "<div class='g w'>" + card("L-001", "Loading screen", "The logo grows from the roots of a dead tree. A legal Spectrum screen: 6,912 bytes.", "files/loading.png") + "</div>"), ("music", "Soundtrack", 3, f"<div class='g'>{songs}</div>"),
             ("sprites", "Sprites", 4, f"<div class='g w'>{s('sprites')}</div>"), ("grid", "Grid", 1, f"<div class='g w'>{s('grid')}</div>")]
     if local:
-        b = "".join(f"<button data-f='{k}' aria-pressed='{str(k == 'march').lower()}'>{e(t)}</button>" for k, t, _ in MARCH + BOSSES)
-        tabs.append(("try", "Try it", "", f"<div class='bar'>{b}<a class='btn' href='files/seidr.tap' download>Tape (.tap)</a></div><p class='meta'>Move: Q, A, O, P. Fire: Space. Powers: 1 to 6. Until a key moves the wizard he plays alone. Engine test: life and bosses start again when they run out. Emulator: JSSpeccy 3 (GPL-3.0).</p><iframe id='emu' title='Emulator' data-src='play.html?f=files/march.sna'></iframe>"))
+        tabs.append(("try", "Play", "", "<div class='bar'><a class='btn' href='files/seidr.tap' download>Tape (.tap)</a></div><p class='meta'>Move: Q, A, O, P. Fire: Space. Powers: 1 to 6. The light fades: gather the souls of the fallen. Emulator: JSSpeccy 3 (GPL-3.0).</p><iframe id='emu' title='Emulator' data-src='play.html?f=files/game.sna'></iframe>"))
     tabs.append(("design", "Design document", "", "<iframe title='Design document' data-src='design.html'></iframe>"))
     nav = "".join(f"<a href='#{i}'>{n}{f'<span>{k}</span>' if k else ''}</a>" for i, n, k, _ in tabs)
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Seiðr: gallery</title>

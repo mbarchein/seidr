@@ -1,14 +1,25 @@
-"""capture.py march|POWER: animations of the engine running, build/k1/*.png."""
+"""capture.py stage|boss K, or capture.py power NAME...: animations of the game, build/game/v_*.png."""
 import sys, time
 from zx import Spectrum, symbols, save_apng
-s = symbols("build/k1/engine.sym"); zx = Spectrum("build/k1/engine.sna")
-def record(name, n, first=lambda: 0):
-    fr = []; first()
-    for _ in range(n): zx.pause(); fr.append(zx.peek_bank(7 if zx.peek(s["port"])[0] & 8 else 5, 0, 6912)); zx.resume(); time.sleep(.05)
-    save_apng(fr, f"build/k1/{name}.png", 120)
+D = "build/game/"; what = sys.argv[1]; s = symbols(D + "engine.sym"); zx = Spectrum(D + "engine.sna", 10700); p = lambda n, *v: zx.poke(s[n], list(v))
+def begin(k, warp): p("stage", k); p("warp", warp & 255, warp >> 8); p("event", 3); time.sleep(2.2); p("lives", 3)
+def record(name, n, each=lambda i: 0):
+    fr = []
+    for i in range(n): each(i); zx.pause(); fr.append(zx.peek_bank(7 if zx.peek(s["port"])[0] & 8 else 5, 0, 6912)); zx.resume(); time.sleep(.05)
+    zx.keys({}); save_apng(fr, f"{D}v_{name}.png", 120)
+def walk(i):                                                     # up, weaving, always firing
+    if i % 6 == 0: p("life", 37); side = (0, 1, 0, 2)[i // 12 % 4]; zx.keys({0x7F: 1, 0xFB: 1, 0xDF: side} if side else {0x7F: 1, 0xFB: 1})
+def duel(i):
+    if i % 4 == 0:
+        p("life", 37); o = zx.peek(s["objs"], 20); d = o[17] + 18 - o[1]; r = {0x7F: 1}
+        if abs(d) > 10: r[0xDF] = 1 if d > 0 else 2
+        if o[3] or i % 12 == 0: r[0xFB] = 1
+        if o[2] < 110: r = {0x7F: 1, 0xFD: 1}
+        zx.keys(r)
 try:
-    zx.poke(s["nspr"], [6]); time.sleep(1.2)
-    if sys.argv[1] == "march": record("anim", 70)
+    time.sleep(1.2)
+    if what == "stage": k = int(sys.argv[2]); begin(k, 1700); record(f"stage{k + 1}", 90, walk)
+    elif what == "boss": k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(.6); record(f"boss{k + 1}", 80, duel)
     else:
-        for name in sys.argv[1:]: k = ("fire", "death", "dragon", "frost", "poison", "double").index(name) + 1; zx.poke(s["life"], [37]); record(name, 32, lambda: zx.poke(s["cast"], [k])); time.sleep(1.5)
+        for name in sys.argv[2:]: begin(2, 1500); p("pcount", *[9] * 6); time.sleep(1); p("cast", ("fire", "death", "dragon", "frost", "poison", "double").index(name) + 1); record(name, 32, walk if name == "double" else lambda i: 0)
 finally: zx.close()

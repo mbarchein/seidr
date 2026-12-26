@@ -247,8 +247,8 @@ light:  ld hl,gtick
         ret nz
         ld a,(p_light)
         ld (hl),a
-        ld a,1
-        call redraw
+        ld a,2
+        ld (hudg),a
         ld hl,glow
         ld a,(hl)
         or a
@@ -1573,8 +1573,23 @@ boss:   ld a,(frozen)
 hud:    ld hl,hudd
         ld a,(hl)
         or a
+        jr nz,.full
+        ld hl,hudg                      ; most times only the bars
+        ld a,(hl)
+        or a
         ret z
         dec (hl)
+.bars:  ld a,(life)
+        ld c,a
+        ld b,5
+        ld de,WROWS*256+256+2
+        call bar
+        ld a,(glow)
+        ld c,a
+        ld b,5
+        ld de,WROWS*256+256+10
+        jp bar
+.full:  dec (hl)
         ld de,WROWS*256+256+21          ; how many of each power
         call scradr
         inc h
@@ -1596,16 +1611,7 @@ hud:    ld hl,hudd
         inc de
         inc l
         djnz .pc
-        ld a,(life)
-        ld c,a
-        ld b,5
-        ld de,WROWS*256+256+2
-        call bar
-        ld a,(glow)
-        ld c,a
-        ld b,5
-        ld de,WROWS*256+256+10
-        call bar
+        call .bars
         ld de,WROWS*256+256+19
         call scradr
         inc h
@@ -1937,6 +1943,7 @@ seed:   dw $1D2B
 life:   db LIFE
 bosshp: db 0
 hudd:   db 2
+hudg:   db 0
 score:  db 0,0,0
 s_type: db 0
 a_vx:   dw 0

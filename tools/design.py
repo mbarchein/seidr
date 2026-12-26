@@ -49,7 +49,6 @@ BODY += band("Memory", "<p>The graphics of the wizard, five enemies, one boss, a
 BODY += band("References", table(("Game", "Element adopted"), [("Commando (Elite, 1985)", "Short range of fire; eight-way movement"), ("Druid (Firebird, 1986)", "Counter beside the icon of each spell"), ("Who Dares Wins II (Alligata, 1986)", "Scenery that channels the advance"), ("Into the Eagle’s Nest (Pandora, 1987)", "One ink a cell on black")]))
 BODY += band("Pending work", ul("Light that fades and is fed with souls: the bar is drawn, the rule is not implemented.", "Lives, end of game, title screen and passage between stages.", "Maps and graphics of the eight stages; the test uses one map.", "Sound effects.", "Balance of damage, charges and attack rates.", "Test on real hardware."), "r")
 open(os.path.join(G, "design.html"), "w").write(f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Seiðr: design document</title>
-<meta name="claude:search" content="Design document of Seiðr, a ZX Spectrum 128K game: a renegade wizard flees the emperor of Norway through eight vertical stages. Controls, terrain, powers, enemies, bosses, soundtrack, performance, memory and pending work. Black page with Spectrum colours.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=Grenze+Gotisch:wght@600&display=swap">
 <style>{CSS}</style></head><body>{BODY}</body></html>""")

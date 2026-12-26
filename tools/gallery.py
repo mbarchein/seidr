@@ -56,7 +56,6 @@ def page(local):
     tabs.append(("design", "Design document", "", "<iframe title='Design document' data-src='design.html'></iframe>"))
     nav = "".join(f"<a href='#{i}'>{n}{f'<span>{k}</span>' if k else ''}</a>" for i, n, k, _ in tabs)
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Seiðr: gallery</title>
-<meta name="claude:search" content="Gallery of Seiðr, a new ZX Spectrum 128K game about a renegade wizard: playfields of eight stages, recordings of the engine with its enemies, bosses and six powers, loading screen, soundtrack, sprites and design document. Dark page with tabs.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}</style></head><body><header><h1>Seiðr: gallery</h1>
 <div class="meta">ZX Spectrum 128K. Every item has a reference, such as B-003 or V-001, to ask for changes.</div></header>
 <nav>{nav}</nav><main>{"".join(f"<section id='{i}'>{b}</section>" for i, _, _, b in tabs)}</main><script>{JS}</script></body></html>"""

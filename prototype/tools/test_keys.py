@@ -1,7 +1,7 @@
 """The wizard walks and faces the eight directions with Q A O P."""
 import time
 from zx import Spectrum, symbols
-s = symbols("build/A1/engine.sym"); zx = Spectrum("build/A1/engine.sna")
+s = symbols("build/k1/engine.sym"); zx = Spectrum("build/k1/engine.sna")
 Q, A, O, P = (0xFB, 1), (0xFD, 1), (0xDF, 2), (0xDF, 1); ok = True
 try:
     zx.poke(s["nspr"], [0]); time.sleep(.5)

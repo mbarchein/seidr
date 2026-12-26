@@ -1,0 +1,73 @@
+"""test_rules.py powers|tiles|guards: the rules of the engine, one group a run."""
+import sys, time
+from zx import Spectrum, symbols
+N = "build/k1/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna"); fails = 0; NS = s["NSHOT"]
+g = lambda n, k=1: zx.peek(s[n], k); p = lambda n, v, o=0: zx.poke(s[n] + o, v if isinstance(v, list) else [v])
+def check(what, good, info=""):
+    global fails; fails += not good; print("ok  " if good else "FAIL", what, info)
+def score(): return int(g("score", 3).hex())
+def objs(): d = g("objs", 112); return [d[i * 16:i * 16 + 16] for i in range(7)]
+def quiet():
+    """Nobody but the wizard, still, at the start of the level."""
+    p("nspr", 0); p("demo", 0); time.sleep(.4); p("shots", sum(([255] + [0] * 15 for _ in range(NS)), [])); p("inv", 0); p("life", 37); p("snared", 0); zx.poke(s["map"] + 256, [0] * 768)
+def under():
+    """Address in the map of the tile under the wizard's feet, and of its neighbours by (dx, dy)."""
+    o = g("objs", 3); cam = zx.peek_word(s["cam"]); x, y = o[1] + 6, cam + o[2] + 13 - 32
+    return lambda dx=0, dy=0: s["map"] + ((y % 1024) // 16 + dy) % 64 * 16 + x // 16 + dx
+def enemy(i, kind, x, y, hp=1, state=0): zx.poke(s["objs"] + 16 * i, [kind, x, y, 4, 30, 0, 0, 236, 200, state, 0, hp, 0, 0, 0, 0])
+def crowd():
+    quiet(); p("objs", [122, 160], 1)
+    for i, (k, x, y) in enumerate(((1, 40, 60), (2, 90, 70), (3, 150, 60), (4, 200, 100), (1, 60, 130), (2, 190, 150)), 1): enemy(i, k, x, y, 2)
+    p("nspr", 6)
+def powers():
+    crowd(); p("cast", 1); time.sleep(.2); d = g("shots", 16 * NS); n = sum(d[i] == 13 and d[i + 12] == 5 for i in range(0, 16 * NS, 16))
+    check("ring of fire throws flames all round", n >= 6, n); check("a power is spent", g("pcount")[0] == 0)
+    crowd(); a = score(); p("cast", 2); time.sleep(.5); check("sudden death kills all six", score() - a >= 300, score() - a)
+    crowd(); a = score(); p("cast", 3); time.sleep(1); y1 = g("drake", 3)[2]; time.sleep(3.2); check("the dragon crosses and goes", 0 < y1 < 206 and g("drake", 3)[2] == 0, y1); check("and burns the enemies", score() - a >= 250, score() - a)
+    crowd(); p("cast", 4); time.sleep(.3); a = [o[1:3] for o in objs()]; time.sleep(1); check("frost holds the enemies", a == [o[1:3] for o in objs()]); time.sleep(5); check("and thaws", a != [o[1:3] for o in objs()])
+    crowd(); p("objs", 0, 3); a = score(); enemy(1, 1, 118, 130, 2); p("cast", 5); time.sleep(.2); c = g("cloudx", 2); time.sleep(2.2); check("poison kills who stays inside", score() > a, (tuple(c), score() - a))
+    crowd(); p("nspr", 0); p("cast", 6); time.sleep(.3); a, b = g("objs", 3), g("twin", 3); zx.keys({0xDF: 2}); time.sleep(.5); zx.keys({}); c, d = g("objs", 3), g("twin", 3)
+    check("the double mirrors the wizard", abs(a[1] + b[1] - c[1] - d[1]) <= 4 and d[1] > b[1] and c[1] < a[1], (a[1], b[1], c[1], d[1]))
+    time.sleep(7); check("and fades", g("twint")[0] == 0)
+    crowd(); p("pcount", 0); p("cast", 1); time.sleep(.3); check("nothing without a charge", not any(g("shots", 16 * NS)[i] == 13 for i in range(0, 16 * NS, 16)))
+    p("pcount", 1, 3); p("frozen", 0); zx.keys({0xF7: 8}); time.sleep(.3); zx.keys({}); check("key 4 invokes frost", g("frozen")[0] > 0)
+def tiles():
+    quiet(); a = under()
+    def step(t, life=37):
+        p("objs", [122, 152], 1); time.sleep(.1); zx.poke(a(), [t])
+        p("inv", 0); p("life", life); p("snared", 0); zx.keys({0xFD: 1}); time.sleep(.25); zx.keys({}); time.sleep(.1); r = g("life")[0], zx.peek(a())[0]
+        zx.poke(a(), [0])
+        return r
+    p("objs", [122, 152], 1); time.sleep(.2); a = under()
+    check("spikes hurt and stay", step(15) == (30, 15)); r = step(16); n = sum(g("shots", 16 * NS)[i] == 8 for i in range(0, 16 * NS, 16)); check("the plate shoots two darts", n == 2 and r[1] == 0, (n, r))
+    time.sleep(1.5); r = step(17); y = g("objs", 3)[2]; check("the snare bites and holds", r[0] == 34 and g("snared")[0] > 0, r)
+    p("snared", 0); check("the horn heals 8", step(18, 10)[0] == 18); check("the apple heals 16", step(19, 10)[0] == 26); check("never above the top", step(19, 30)[0] == 37)
+    for i in range(6): p("pcount", 1, i)
+    for i in range(6): step(20 + i)
+    check("each rune adds its power", all(v == 2 for v in g("pcount", 6)), list(g("pcount", 6)))
+    p("objs", [122, 150], 1); time.sleep(.2); a = under()
+    for k, name in ((2, "tree"), (3, "grave"), (6, "wall"), (13, "parapet"), (14, "stakes")):
+        for dx in range(-2, 3):
+            for dy in (-1, 0, 1): zx.poke(a(dx, dy), [0 if (dx, dy) == (0, 0) else k])
+        ok = True
+        for ks in ({0xFB: 1}, {0xFD: 1}, {0xDF: 1}, {0xDF: 2}, {0xFB: 1, 0xDF: 1}):
+            p("objs", [122, 150], 1); c0 = zx.peek_word(s["cam"]); zx.keys(ks); time.sleep(.8); zx.keys({}); time.sleep(.1); o = g("objs", 3); ok &= abs(o[1] - 122) <= 14 and abs(o[2] - 150) <= 14 and zx.peek_word(s["cam"]) == c0
+        check(f"no way through: {name}", ok, tuple(o[1:3]))
+def guards():
+    quiet(); p("objs", [122, 170], 1); a = under()
+    for dx in (-1, 0, 1): 
+        for dy in range(-8, 1): zx.poke(a(dx, dy), [0])
+    p("nspr", 1); enemy(1, 2, 122, 100, 2, 4); zx.poke(s["objs"] + 16 + 10, [200, 2, 6, 0]); p("objs", [122, 160, 0], 1); q = score()
+    zx.keys({0x7F: 1}); time.sleep(1.6); zx.keys({}); check("a crouched guard is safe", score() == q and objs()[1][11] == 2, objs()[1].hex(" "))
+    zx.poke(s["objs"] + 16 + 10, [200, 2, 12, 1]); zx.keys({0x7F: 1}); time.sleep(2); zx.keys({}); check("up, he falls after two hits", score() - q == 50 and objs()[1][0] == 255, (score() - q, objs()[1][0]))
+    enemy(1, 2, 60, 100, 2, 4); zx.poke(s["objs"] + 16 + 10, [5, 2, 6, 0]); seen = set(); shot = False; t = time.time()
+    while time.time() - t < 4: seen.add(objs()[1][12]); shot |= any(g("shots", 16 * NS)[i] == 8 for i in range(0, 16 * NS, 16))
+    check("he rises, shoots and crouches", seen == {6, 12} and shot, (seen, shot))
+    p("nspr", 0); p("shots", [255] + [0] * 15); 
+    p("objs", [122, 160], 1); time.sleep(.2); a = under(); zx.poke(a(0, -3), [2]); q = score(); p("objs", [0], 3); zx.keys({0x7F: 1}); t = time.time(); far = 255
+    while time.time() - t < 2:
+        d = g("shots", 16 * NS); far = min([far] + [d[i + 2] for i in range(0, 16 * NS, 16) if d[i] == 6])
+    zx.keys({}); check("a tree stops the fire", far > 160 - 56, far)
+try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards)[sys.argv[1]]()
+finally: zx.close()
+print("PASS" if not fails else f"{fails} FAILED"); sys.exit(bool(fails))

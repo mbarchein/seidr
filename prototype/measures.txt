@@ -1,0 +1,20 @@
+T-states per update, ZEsarUX 13.0, 128K, contention emulated. n+1 = n enemies and the wizard (16x16).
+Attributes are redrawn only when the light or the scroll crosses a cell; "every" = with 20+1 (8+1 horse).
+window   sprite          0+1     8+1     16+1    20+1    every
+20x20    16x16           96130   130998  165452  184543  217021
+24x20    16x16           111584  144681  179929  201738  238724
+32x16    16x16           118858  155688  188466  208613  246955
+32x20    16x16           143234  179043  213593  231023  286468
+24x20    horse 16x24     111034  160937  -       -       201738
+24x20    boss 48x48      113678  143234 (1+1), measured with the 16x24 wizard
+Before (16x24 troops, 24x20): 0+1 112456, 8+1 164637, 16+1 217021.
+Budget: 25 fps 141816 T, 16.7 fps 212724 T, 12.5 fps 283632 T.
+Troop limits (14 / 12 / 18 for A / B / C) keep 20000 T free at 16.7 fps after the colour refresh peak.
+
+Second engine (src/engine12.asm, tools/measure12.py): 12x16 troops, 8 directions x 3 frames, AI and vertical clipping included, forced scroll.
+window   sprite          0+1     8+1     12+1    16+1    18+1    24+1
+32x22    12x16           149202  204620  226285  255775  263936  305808
+32x20    12x16           133864  183633  -       238724  -       286468
+32x22    horse 16x24     152377  231023
+32x22    boss 48x48      156460  190979 (1+1)
+Troop limits keep 20000 T free: 32x22 6 at 16.7 fps, 17 at 12.5 fps; 32x20 9 at 16.7 fps.

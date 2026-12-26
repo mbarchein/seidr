@@ -550,7 +550,7 @@ powers: ld hl,flash
         ret
 .death: ld a,5
         ld (flash),a
-        ld a,24
+        ld a,8                          ; the powers only scratch a boss
         ld (bdam),a
         ld hl,slay
         jp foes
@@ -719,6 +719,12 @@ burn:   ld a,(drake+2)                  ; the row the dragon is over
         add a,24
         cp 48
         ret nc
+        ld a,(iy+0)
+        cp T_BOSS
+        jr nz,slay
+        ld a,(tick)
+        and 3
+        ret nz
 slay:   ld a,(iy+0)
         cp T_BOSS
         jr z,.boss
@@ -743,12 +749,15 @@ poison: ld a,(iy+0)                     ; he loses strength while a cloud touche
 .hit:   dec (iy+11)
         ret nz
         jr slay
-.boss:  ld c,8
+.boss:  ld a,(tick)
+        and 4
+        ret nz
+        ld c,8
 .br:    ld b,8
 .bc:    push bc
         call .in
         pop bc
-        ld a,3
+        ld a,1
         jp c,bossdmg
         ld a,b
         add a,16
@@ -2769,7 +2778,7 @@ bolt:   ld a,(nspr)
         cp T_FLAME
         ld a,1
         jr nz,$+4
-        ld a,4
+        ld a,2
         call bossdmg
         ld a,$10
         call points_q

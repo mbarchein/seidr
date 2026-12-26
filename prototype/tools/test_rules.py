@@ -1,4 +1,4 @@
-"""test_rules.py powers|tiles|guards|walls|frost|again|best: the rules of the engine, one group a run."""
+"""test_rules.py powers|tiles|guards|walls|frost|again|best|rain: the rules of the engine, one group a run."""
 import sys, time
 from zx import Spectrum, symbols
 N = "build/game/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna"); fails = 0; NS = s["NSHOT"]
@@ -109,6 +109,16 @@ def best():
     enemy(1, 1, 60, 80, 1); p("nspr", 1); p("cast", 2); p("pcount", [1] * 6); time.sleep(.2); p("cast", 2); time.sleep(.8); check("over it, it goes with it", score() > 5000 and g("high_score", 3) == g("score", 3), (score(), g("high_score", 3).hex()))
     cells = lambda b, c: [zx.peek_bank(b, 0x10C0 + 256 * r + c, 4) for r in range(8)]
     check("and both screens show it", cells(5, 10)[2:7] == cells(7, 10)[2:7] == [bytes(x) for x in map(bytes, cells(5, 3)[2:7])], (cells(5, 3)[2:7], cells(5, 10)[2:7]))
-try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost, again=again, best=best)[sys.argv[1]]()
+def rain():
+    """The rain of Gullveig is of flames, whoever shot last, and sweeps the screen down to the last row."""
+    p("stage", 3); p("warp", 190, 0); p("event", 3); time.sleep(2); p("force", 1); time.sleep(.8); p("force", 0); time.sleep(1.5); p("nspr", 2); n = s["NSHOT"]; last = {}; ends = []; kinds = set(); hurt = 0; t = time.time(); zx.keys({0x7F: 1})
+    while time.time() - t < 30:
+        hurt += g("life")[0] < 37; p("life", 37); p("glow", 38); p("bosshp", 61); p("inv", 0); p("bpat", 5); p("bcnt", 9); zx.poke(s["objs"] + 1, [122, 190]); zx.poke(s["objs"] + 32, [255]); d = zx.peek(s["shots"], 16 * n)
+        for i in range(n):
+            o = d[16 * i:16 * i + 16]; falls = o[0] < 17 and o[8:10] == b"\0\0" and 0 < o[11] < 128           # straight down
+            if i in last and (not falls or o[2] < last[i][1]): ends.append(last.pop(i))
+            if falls: last[i] = o[1], o[2]; kinds.add(o[0])
+    zx.keys({}); low = [x for x, y in ends if y >= 196]; check("only flames fall", kinds == {13}, kinds); check("most go down to the last row, from side to side", len(low) > .6 * len(ends) > 6 and min(low) < 60 and max(low) > 180, (len(low), len(ends), min(low, default=0), max(low, default=0))); check("and hurt the wizard there", hurt > 0, hurt)
+try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost, again=again, best=best, rain=rain)[sys.argv[1]]()
 finally: zx.close()
 print("PASS" if not fails else f"{fails} FAILED"); sys.exit(bool(fails))

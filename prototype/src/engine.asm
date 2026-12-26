@@ -1288,6 +1288,8 @@ boss:   ld a,(frozen)
         rrca
         ld b,a
         ld c,34
+        ld a,(btype)                    ; not that of who shot last
+        ld (s_type),a
         ld a,8
         call heading
         jp launch

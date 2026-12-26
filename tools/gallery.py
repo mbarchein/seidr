@@ -67,6 +67,9 @@ def page(local):
         draft = [("A", "Against the sun", "The wizard on the crag, black against a huge sun; cape and hair in the wind turn red out of it.", "end_a"), ("B", "The rite", "From behind, arms raised, the staff in one hand and the crown in the other; ruins at both sides.", "end_b"),
                  ("C", "The gaze", "His face, very near, hair and beard in the wind, and the sun that rises before him.", "end_c"), ("NOW", "The one in the game", "For comparison.", "dawn")]
         tabs.insert(0, ("proposals", "Proposals", 3, "<h2>The last picture: choose one</h2><div class='g two'>" + "".join(card(f"P-{r}", t, d, f"files/{f}.png") for r, t, d, f in draft) + "</div>"))
+    if os.path.exists(os.path.join(G, "files/promo.png")):
+        tabs.append(("promo", "Promo", 2, "<div class='g w'>" + card("A-001", "The advertisement", "Animated PNG, 768 x 432, 38 seconds, silent: the tape loads, the eight stages, the six powers and the eight lords.", "files/promo.png")
+                     + "<div class='card'><span class='ref'>A-002</span> The trailer<p>89 seconds with the music of the game. The cuts fall on its bars.</p><video controls preload='metadata' poster='files/promo_poster.png' src='files/promo.mp4' style='width:100%'></video></div></div>"))
     if local:
         tabs.append(("try", "Play", "", "<div class='bar'><a class='btn' href='files/seidr.tap' download>Tape (.tap)</a></div><p class='meta'>Press the play button to start, with sound. Any key leaves the loading screen, and Space begins. Move: Q, A, O, P. Fire: Space. Powers: 1 to 6. The light fades: gather the souls of the fallen. Emulator: JSSpeccy 3 (GPL-3.0).</p><iframe id='emu' title='Emulator' data-src='play.html?f=files/game.sna'></iframe>"))
     tabs.append(("design", "Design document", "", "<iframe title='Design document' data-src='design.html'></iframe>"))

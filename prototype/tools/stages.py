@@ -18,7 +18,7 @@ BARS = tile(lambda x, y: y in (0, 1, 14, 15) or y == 7 or x % 4 in (1, 2) and y 
 CHAIN = P("      ##|     #  #|     #  #|      ##|      ##|     #  #|     #  #|      ##|      ##|     #  #|     #  #|      ##|      ##|    ######|   #  ##  #|    ##  ##")
 TORCH = mir("       #|      ##|     ###|     # #|    ## #|     # #|     ###|    ####|     ###|      ##|      ##|      ##|      ##|     ###|    ####|   #####")
 PILLAR = mir("  ######| #      | ## # # |  ######|   # # #|   # # #|   # # #|   # # #|   # # #|   # # #|   # # #|   # # #|  ######| ## # # | #      | #######")
-BONES = P("     ######|    ########|   ##########|   #  ####  #|   #  ####  #|   ####  ####|    ########| ##  # ## #  ##|#### # ## # ####|######    ######|   ####  ####|     ######|   ####  ####|######    ######|####        ####| ##          ##")             # a skull over crossed bones
+BONES = P("|   #####|  #######| #########  ##| ######### ###| #  ##  ##  ###| #  #   #     ##| ## ## ##|  ######  ##|  # # #  #  #|         #  # #|###    #    #  #| #####  #  #   #|   ####  ##   #||")             # a skull turned aside, its bones strewn about; within twelve lines, as the colours move by halves of a tile
 HOUSE = tile(lambda x, y: y in (0, 15) or x in (0, 15) or x == y or x == 15 - y or x in (7, 8))
 ROOF = tile(lambda x, y: (x + (4 if (y // 4) % 2 else 0)) % 8 == 0 or y % 4 == 3)
 BLAZE = P("       #|       ##|   #   ##    #|   #  ####   #|  ##  # ##  ##|  ### # ### ###| ## ### ##### #| #  ## # ### ##| ##  # #  #  ##|  ##   ##   ##|  ### #### ###|   ##########|##    ####    ##|#####      #####|  #### ## ####|     ######")
@@ -148,9 +148,9 @@ STAGES = [
   dungeon, [1, 1, 1, 2, 1, 1, 2, 1], (1, 2), 2, 18, 24, -1, 400, 1),
  ("THE BURNING VILLAGE", "STARKADR", t((BLANK, YEL, 0), (DOOR, YEL, ST), (STUMP, YEL, ST), (WELL, CYA, S1), (CIRCLE, RED, 0), (BONES, WHI, 0), (WINDOW, YEL, ST), (RIDGE, RED, ST), (BLAZE, RED, S1), (STRAW, YEL, ST), (BARREL, YEL, S1), (FENCE, YEL, S1), (EMBER, RED, 0)),
   village, [1, 1, 2, 4, 1, 2, 1, 4], (1, 2, 2), 3, 17, 17, -1, 440, 2),
- ("THE COVEN WOODS", "JULEBUKK", t((BLANK, GRN, 0), (TUFT, GRN, 0), (S.FIR, GRN, ST), (MENHIR, CYA, ST), (CIRCLE, RED, 0), (S.SKULL, WHI, 0), (BRICK, MAG, ST), (DUST, GRN, 0), (WATER, BLU, S1), (S.RUNE, CYA, ST), (POLE, WHI, S1), (BONES, WHI, 0), (MUSH, MAG, 0)),
+ ("THE COVEN WOODS", "JULEBUKK", t((BLANK, GRN, 0), (TUFT, GRN, 0), (S.FIR, GRN, ST), (MENHIR, CYA, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (BRICK, MAG, ST), (DUST, GRN, 0), (WATER, BLU, S1), (S.RUNE, CYA, ST), (POLE, WHI, S1), (BONES, WHI, 0), (MUSH, MAG, 0)),
   woods, [3, 1, 2, 1, 3, 1, 2, 3], (3, 2, 1), 3, 16, 12, 0, 410, 3),
- ("THE STAVE CHURCH", "GULLVEIG", t((BLANK, GRN, 0), (TUFT, GRN, 0), (GLASS, CYA, ST), (PILLAR, YEL, ST), (CIRCLE, RED, 0), (S.SKULL, WHI, 0), (HOUSE, RED, ST), (SLAB, MAG, 0), (WATER, BLU, S1), (SHINGLE, RED, ST), (S.CANDLE, YEL, S1), (PEW, YEL, S1), (CROSS, WHI, S1)),
+ ("THE STAVE CHURCH", "GULLVEIG", t((BLANK, GRN, 0), (TUFT, GRN, 0), (GLASS, CYA, ST), (PILLAR, YEL, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (HOUSE, RED, ST), (SLAB, MAG, 0), (WATER, BLU, S1), (SHINGLE, RED, ST), (S.CANDLE, YEL, S1), (PEW, YEL, S1), (CROSS, WHI, S1)),
   church, [3, 2, 1, 2, 3, 1, 2, 3], (2, 3, 3), 4, 15, 8, 0, 440, 4),
  ("THE FROZEN FJORD", "JORMUNGANDR", t((BLANK, CYA, 0), (DUST, CYA, 0), (SPIRE, CYA, ST), (BARREL, YEL, S1), (CIRCLE, BLU, 0), (BONES, WHI, 0), (BRICK, CYA, ST), (ICE, CYA, 0), (WATER, BLU, S1), (SHIP, YEL, S1), (S.CANDLE, YEL, S1), (FLOE, WHI, 0), (CRACK, CYA, 0)),
   fjord, [4, 1, 2, 4, 1, 4, 2, 1], (2, 1, 3), 4, 14, 5, 1, 440, 5),

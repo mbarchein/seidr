@@ -4,8 +4,8 @@ same page without the emulator. Every item keeps a fixed reference."""
 import html, json, os
 G = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gallery")
 sk = json.load(open(os.path.join(G, "sketches.json"))); e = html.escape
-# fixed references; B-001 to B-008 (sketches of the stages), B-012 and B-013 (the old narrow windows) are retired
-REF = {"files/troops.png": 9, "files/bosses.png": 10, "files/grid.png": 11, "files/roses.png": 14, "files/tiles.png": 15, "files/scenery.png": 16, "files/poses.png": 17}
+# fixed references; B-012 and B-013 (the old narrow windows) are retired
+REF = {"files/troops.png": 9, "files/bosses.png": 10, "files/grid.png": 11, "files/roses.png": 14, "files/tiles.png": 15, "files/scenery.png": 16, "files/poses.png": 17, **{f"files/stage{n}.png": n for n in range(1, 9)}}
 for s in sk: s["ref"] = f"B-{REF[s['file']]:03d}"
 MARCH = [("stage1", "1. The dungeons", "Cells with bars, chains and torches. Lancers and archers."),
          ("stage2", "2. The burning village", "Thatched houses on fire. The first riders."),

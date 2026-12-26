@@ -2,10 +2,10 @@
 """Soundtrack: a theme for each stage, its black metal version for the boss and its triumph.
 music.py asm OUT            what stays in memory (src/music.asm): instruments, notes, drums
 music.py wav OUT SONG [S]   what the player outputs, S seconds of it, through a model of the AY
-Songs: title, stage0 to stage7, boss0 to boss7, win0 to win7, over. The three of a stage are one tune: they share
+Songs: title, stage0 to stage7, boss0 to boss7, win0 to win7, over, end. The three of a stage are one tune: they share
 its patterns, and the order lists change instrument, key, tempo and the way of picking the notes.
 Pattern: "D4:8" (rows), "-:4" rest, "!voice" instrument. Order list: patterns and "s8" frames a row,
-"!voice" instrument, "+12" key, "*" each row strikes the note again, "." no longer.
+"!voice" instrument, "+12" key, "*" each row strikes the note again, "." no longer, "|" the loop goes back here.
 """
 import math, struct, sys, wave
 CLOCK = 1773400
@@ -90,6 +90,17 @@ TUNES.append(tune(dict(ch1="-:4 D3:6 F3:2 E3:2 D3:2", ch2="C3:4 D3:8 -:4", ch3="
 # the end of the game: a dirge in D phrygian, a toll and the voices of the dead
 TUNES.append(tune(dict(o1="A3:6 G3:2 F3:4 E3:4", o2="F3:4 Eb3:4 D3:8", o3="D4:4 C4:4 Bb3:4 A3:4", o4="G3:4 Eb3:4 D3:8", b1="D2:8 C2:8", b2="Bb1:8 D2:8", c1=hits("D......D ........"), c2=hits("D..d.... b...r...")),
     over=("s9 c1 c1 c2 c2 c1 c1", "!bell o1 o2 !choir o3 o4 !voice o1 o2", "!throat b1 b2 b1 b2 b1 b2")))
+# the crown, in time with the scene (f_crown in src/front.asm: its cues are the bars of this one). Bars of 128 frames: three
+# of bells as he goes to it, two of sweet voices as it calls him, two of steps down as he refuses it, one of drums; eight of 64
+# in black metal, a crash for each blow; three of 144 for his gesture and his way out. After "|" the page of the end: the chant
+# of the title, now in C major, again and again
+TUNES.append(tune(dict(k1="C3:4 G3:6 F3:2 Eb3:4", k2="D3:4 G3:8 -:4", k3="C4:6 Bb3:2 G#3:4 G3:4", k4="F3:4 Eb3:2 D3:2 C3:8", t1="G3:4 Eb4:6 D4:2 C4:4", t2="C4:4 D4:4 Eb4:8", r1="C4:4 B3:4 Bb3:4 A3:4", r2="G#3:4 G3:4 F#3:4 F3:4", r3="G3:2 G3:2 G3:2 G3:2 G#3:2 G#3:2 B3:2 B3:2",
+                       h1="-:4 C4:6 E4:2 D4:2 C4:2", h2="G3:4 C4:8 -:4", h3="-:4 G4:4 F4:2 E4:2 F4:2 D4:2", h4="E4:3 D4:1 C4:8 -:4", h5="A4:4 G4:4 E4:4 G4:4", h6="F4:4 E4:2 D4:2 C4:8",
+                       b0="C2:16", b1="C2:4 C2:4 G#1:4 G1:4", b2="C2:8 G1:8", b3="A1:8 C2:8", b4="F1:8 C2:8", b5="G#1:8 C2:8",
+                       c1=hits("D......D ........"), c2=hits("D.D.D.D. DDDDSSSS"), c3=hits("D.d..... D.d....."), c4=hits("S.d.S.d. S.d.S.d."), c5=hits("X.KNKNKN X.KNKNKN"), c6=hits("X...S... D.d.S.d.")),
+    end=("s8 c1 c1 c1 c3 c3 c4 c4 c2 s4 c5 c5 c5 c5 c5 c5 c5 c5 s9 c6 d1 d2 | d1 d1 d2 d1 d2 d1 d2 d2 d1 d2 c1 c1",
+         "!bell k1 k2 k1 !choir t1 t2 !lur r1 r2 r3 !trem * +12 k1 k2 k3 k4 !lead k1 k2 k3 k4 !lur . +0 h5 h6 h2 | !voice h1 h2 h3 h4 !choir h5 h6 h3 h4 !lur h1 h2 !organ h5 h6",
+         "!throat b0 b0 b0 !hum +12 b5 b5 !growl +0 b0 b0 b1 !saw * b1 b1 b1 b1 b1 b1 b1 b1 !hum . +12 b3 b4 b2 | b2 b2 b2 b2 b3 b4 b2 b2 b2 b2 b3 b4")))
 def note(s):
     n = s[:-1]; return NAMES[n] + 12 * (int(s[-1]) - 1)
 def encode(text):
@@ -105,9 +116,12 @@ def encode(text):
             out.append(0x5F if n == "-" else note(n))
     return out + [0xFF]
 def rows(text): return sum(int(w.split(":")[1]) for w in text.split() if ":" in w)
+def loop(text):
+    """Where the loop goes back to in the order list: each word after "|" is one thing of it."""
+    return len(order(text)) - len(text.partition("|")[2].split()) if "|" in text else 0
 def order(text):
-    """[(command, value) or pattern name]: 1 key, 2 pick, 3 speed, 4 instrument. The loop goes back to the start, so what changes later is set there."""
-    o = []; w = text.split()
+    """[(command, value) or pattern name]: 1 key, 2 pick, 3 speed, 4 instrument. The loop goes back to the start, or to "|"; what changes later is set there."""
+    o = []; w = text.replace("|", " ").split()
     if any(x[0] in "+-" for x in w) and w[1][0] not in "+-" and w[0][0] not in "+-": o.append((1, 0))
     if "*" in w and "." in w: o.append((2, 0))
     for x in w:
@@ -117,21 +131,21 @@ def order(text):
         elif x[0] == "!": o.append((4, list(INS).index(x[1:])))
         else: o.append(x)
     return o
-def locate(song): return (8, "title") if song == "title" else (9, "over") if song == "over" else (int(song[-1]), song[:-1])
+def locate(song): return (8, "title") if song == "title" else (9, "over") if song == "over" else (10, "end") if song == "end" else (int(song[-1]), song[:-1])
 def orders(song):
     k, kind = locate(song); pats, songs = TUNES[k]; return {**SHARED, **pats}, [order(c) for c in songs[kind]]
-SONGS = ["title"] + [f"{n}{k}" for n in ("stage", "boss", "win") for k in range(8)] + ["over"]
+SONGS = ["title"] + [f"{n}{k}" for n in ("stage", "boss", "win") for k in range(8)] + ["over", "end"]
 for _s in SONGS:
     _p, _o = orders(_s); _r = [[rows(_p[x]) for x in c if isinstance(x, str)] for c in _o]; assert _r[0] == _r[1] == _r[2], (_s, _r)
 # --- memory: the tune of the stage is unpacked at TUNE, what never changes ends there
 def tune_bytes(k, base, shared):
     """Three lists a song, the lists, the patterns it has of its own."""
-    pats, songs = TUNES[k]; used = [n for n in pats if any(n in c.split() for s in songs.values() for c in s)]; at = {}; head = 6 * len(songs); lists = [order(c) for s in songs.values() for c in s]
+    pats, songs = TUNES[k]; used = [n for n in pats if any(n in c.split() for s in songs.values() for c in s)]; at = {}; head = 6 * len(songs); lists = [order(c) for s in songs.values() for c in s]; backs = [loop(c) for s in songs.values() for c in s]
     pos = base + head; where = []
     for l in lists: where.append(pos); pos += 2 * len(l) + 4
     for n in used: at[n] = pos; pos += len(encode(pats[n]))
     word = lambda v: v.to_bytes(2, "little"); out = b"".join(map(word, where))
-    for l, w in zip(lists, where): out += b"".join(bytes([x[1], x[0]]) if isinstance(x, tuple) else word(at.get(x) or shared[x]) for x in l) + word(0) + word(w)
+    for l, w, k in zip(lists, where, backs): out += b"".join(bytes([x[1], x[0]]) if isinstance(x, tuple) else word(at.get(x) or shared[x]) for x in l) + word(0) + word(w + 2 * k)
     return out + b"".join(bytes(encode(pats[n])) for n in used)
 def shared_bytes(base):
     """Drums, instruments, notes; and the address of each thing."""
@@ -143,14 +157,14 @@ def shared_bytes(base):
     at["m_ins"] = base + len(out)
     for vol, arp, *rest in INS.values(): out += tab[tuple(vol)].to_bytes(2, "little") + tab[(*arp, 128)].to_bytes(2, "little") + bytes(x & 255 for x in rest)
     at["m_per"] = base + len(out); return out + b"".join(p.to_bytes(2, "little") for p in PER), at
-END = 0x7FF0; ROOM = max(len(tune_bytes(k, 0x7000, {n: 0x7000 for n in SHARED})) for k in range(10)); TUNE = END - ROOM; FIXED = TUNE - len(shared_bytes(0x7000)[0])
+END = 0x7FF0; ROOM = max(len(tune_bytes(k, 0x7000, {n: 0x7000 for n in SHARED})) for k in range(len(TUNES))); TUNE = END - ROOM; FIXED = TUNE - len(shared_bytes(0x7000)[0])
 def packed_tune(k): return tune_bytes(k, TUNE, shared_bytes(FIXED)[1])
 def asm(path):
     d, at = shared_bytes(FIXED); open(path, "w").write(f" ASSERT $ <= {FIXED}\n DISPLAY \"free before the music: \",/D,{FIXED}-$\n org {FIXED}\n db " + "\n db ".join(",".join(map(str, d[i:i + 32])) for i in range(0, len(d), 32)) + f"\nm_ins equ {at['m_ins']}\nm_per equ {at['m_per']}\nTUNE:\nsong_title: ds {ROOM}\nsong_stage equ TUNE\nsong_boss equ TUNE+6\nsong_win equ TUNE+12\n ASSERT TUNE = {TUNE}\n")
 def frames(song, count):
     """The registers R0-R13 frame by frame (R13 0: not written): the same steps as music.asm."""
-    pats, lists = orders(song); pats = {n: encode(p) for n, p in pats.items()}; names = list(INS); speed = 6
-    ch = [dict(q=o, i=0, pat=[0xFF], p=0, left=1, len=1, on=0, key=0, pick=0, ins=None) for o in lists]; tick = 1; beat = 0; r = [0] * 14; out = []
+    pats, lists = orders(song); back = [loop(c) for c in TUNES[locate(song)[0]][1][locate(song)[1]]]; pats = {n: encode(p) for n, p in pats.items()}; names = list(INS); speed = 6
+    ch = [dict(q=o, back=k, i=0, pat=[0xFF], p=0, left=1, len=1, on=0, key=0, pick=0, ins=None) for o, k in zip(lists, back)]; tick = 1; beat = 0; r = [0] * 14; out = []
     def strike(c):
         c.update(on=1, sl=0, v=0, a=0)
         if c["ins"][5]: r[13] = c["ins"][5]; r[11], r[12] = ENV[c["n"]] & 255, ENV[c["n"]] >> 8
@@ -166,7 +180,7 @@ def frames(song, count):
                     b = c["pat"][c["p"]]; c["p"] += 1
                     if b == 0xFF:
                         while True:
-                            x = c["q"][c["i"]]; c["i"] = (c["i"] + 1) % len(c["q"])
+                            x = c["q"][c["i"]]; c["i"] = c["i"] + 1 if c["i"] + 1 < len(c["q"]) else c["back"]
                             if isinstance(x, str): c["pat"] = pats[x]; c["p"] = 0; break
                             n, v = x
                             if n == 1: c["key"] = v
@@ -225,4 +239,4 @@ if __name__ == "__main__":
     elif sys.argv[1] == "wav": render(*sys.argv[2:])
     else:
         for s in SONGS: frames(s, length(s) + 50); print(s, round(length(s) / 50, 1), "s")
-        print("tunes", [len(packed_tune(k)) for k in range(10)], "room", ROOM, "fixed", TUNE - FIXED)
+        print("tunes", [len(packed_tune(k)) for k in range(len(TUNES))], "room", ROOM, "fixed", TUNE - FIXED)

@@ -63,10 +63,7 @@ f_tune: push af
         ret
 f_over: ld hl,x_over
         jr f_end.show
-f_end:  ld a,25
-        call f_tune
-        call play
-        ld hl,x_end
+f_end:  ld hl,x_end                     ; the music of the crown goes on
 .show:  push hl
         call f_clear
         ld a,16
@@ -309,13 +306,18 @@ f_enter: ld a,2                         ; nothing scrolls here: 25 updates a sec
 ; --- the boss is dead: FIN 1, his souls go to the wizard; 2, his gesture; 3, he walks away -------
 f_win:  ld a,4                          ; nothing hurts him, and he does not flicker
         ld (inv),a
+        ld (gtick),a                    ; nor does his light go down
         ld ix,objs
         ld a,(fin)
         dec a
         jr z,.souls
         dec a
         jr z,.pose
-        inc (ix+5)
+        dec a
+        jr z,.walk
+        dec a
+        jp f_crown
+.walk:  inc (ix+5)
         ld a,(ix+1)                     ; clear of the walls of both sides
         cp 32
         jr nc,$+5
@@ -409,8 +411,14 @@ f_win:  ld a,4                          ; nothing hurts him, and he does not fli
         ld a,(wleft)
         or c
         ret nz
-        ld a,2                          ; all gathered
-        ld (fin),a
+        ld a,(stage)                    ; all gathered
+        cp 7
+        ld a,4
+        jr z,.fin
+.all:   ld a,2
+.fin:   ld (fin),a
+        cp 4
+        ret z
         ld a,24
         ld (wint),a
         ld a,8
@@ -435,6 +443,258 @@ f_spot:  call rnd                        ; BC = somewhere in the body
         add a,c
         ld c,a
         ret
+
+; --- the emperor is dead: his crown. The clock of the music (FRAMES, 0 at its first note) leads it
+; all, so that what is seen falls on the bars of the song "end" of tools/music.py. FIN: 4 the crown
+; comes, 5 he looks at it, 6 goes under it, 7 up to it, 8 it calls him, 9 he refuses and steps back,
+; 10 stands, 11 breaks it, 12 it bursts; then his gesture, as with the others
+CROWN   equ 8                           ; the tile of the water, which this arena has not
+CROWNAT equ map+3*16+7                  ; x 112 to 127, y 80 to 95
+C_BACK  equ 640
+C_FIRE  equ 1034                        ; a shot flies 22 frames: it hits on the beat
+c_cues: dw 64,256,384,C_BACK,896,C_FIRE,1536,1680 ; when the states 5 to 12 end
+f_crown: or a                           ; A = FIN - 4
+        jp z,.appear
+        ld c,a
+        ld b,0
+        ld hl,c_cues-2
+        add hl,bc
+        add hl,bc
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,(frames)
+        push hl
+        or a
+        sbc hl,de
+        pop hl                          ; HL = the clock
+        jr nc,.cue
+        ld a,c
+        cp 2
+        jr z,.under
+        cp 3
+        jr z,.near
+        cp 4
+        jr z,.call
+        cp 5
+        jr z,.back
+        cp 7
+        jp z,.fire
+        ret
+; the end of the state C
+.cue:   ld hl,fin
+        inc (hl)
+        ld a,c
+        cp 4
+        jr z,.refuse
+        cp 7
+        jp z,.break
+        cp 8
+        ret nz
+        ld (ix+3),4
+        ld (ix+5),0
+        call f_win.all
+        ld a,36                         ; a bar
+        ld (wint),a
+        ret
+.refuse: ld a,SFX_HURT
+.hit:   ld hl,flash
+        ld (hl),5
+        jp sfx
+.under: ld c,128                        ; below it, whichever way he comes from
+.at:    ld a,(ix+2)
+        ld de,$0004
+        call c_walk
+        ret nz
+        ld a,(ix+1)
+        ld c,112
+        ld de,$0602
+        call c_walk
+        ret nz
+        ld (ix+3),0
+        ret
+.near:  ld a,l                          ; slowly: 32 lines in 128 frames
+        rrca
+        rrca
+        and 30
+        ld c,a
+        ld a,126
+        sub c
+        ld c,a
+        jr .at
+.call:  ld a,l                          ; its voice, on each beat of the heart
+        and 63
+        cp 2
+        ld a,SFX_SOUL
+        jp c,sfx
+        ret
+.back:  ld de,C_BACK                    ; a step, four lines, on each stroke of the drums; his eyes on it
+        or a
+        sbc hl,de
+        ld a,l
+        rrca
+        rrca
+        and 60
+        add a,100
+        cp (ix+2)
+        ret z
+        ret c
+        inc (ix+5)
+        inc (ix+2)
+        inc (ix+2)
+        ret
+.appear: ld hl,cloudt                   ; the clouds of the poison go first
+        ld a,(hl)
+        or a
+        jr z,.clear
+        cp 11
+        ret c
+        ld (hl),10
+        ret
+.clear: ld a,(tleft)
+        or a
+        ret nz
+        ld (f_t),a
+        ld (wint),a
+        ld hl,fin
+        inc (hl)
+        push ix
+        call clear_shots
+        ld a,$46                        ; it shines out of the light too
+        ld (tilecol+CROWN),a
+        ld (tilecol+32+CROWN),a
+        ld hl,c_whole
+        call c_draw
+        ld bc,116*256+84
+        ld a,T_PUFF
+        call still
+        ld a,27
+        call f_tune
+        call play
+        pop ix
+        ld a,SFX_BLAST
+        jp .hit
+.fire:  push hl
+        push ix
+        ld ix,shots
+        ld b,NSHOT
+.s:     ld a,(ix+0)
+        inc a
+        jr z,.n
+        ld a,(ix+12)
+        or a                            ; K_STRAIGHT
+        jr nz,.n
+        ld a,(ix+2)
+        cp 92
+        jr nc,.n
+        push bc
+        call burst
+        ld a,SFX_BLAST
+        call sfx
+        ld a,2
+        ld (flash),a
+        ld hl,f_t
+        inc (hl)
+        ld a,(hl)
+        cp 8
+        ld hl,c_crack
+        call z,c_draw
+        pop bc
+.n:     ld de,16
+        add ix,de
+        djnz .s
+        pop ix
+        pop hl
+        ld de,C_FIRE                    ; WINT shots so far, one every 32 frames
+        or a
+        sbc hl,de
+        ld b,5
+.sh:    srl h
+        rr l
+        djnz .sh
+        ld a,(wint)
+        cp l
+        jr z,$+3
+        ret nc
+        and 7
+        ld e,a
+        ld d,b
+        ld hl,c_shots
+        add hl,de
+        ld a,(hl)
+        ld (s_type),a
+        ld a,b
+        ld (a_idx),a
+        ld h,b
+        ld l,b
+        ld (a_vx),hl
+        ld (a_vy),hl
+        ld b,(ix+1)
+        inc b
+        inc b
+        ld a,(ix+2)
+        sub 6
+        ld c,a
+        call launch
+        ret c                           ; no room: again in the next update
+        ld (iy+12),K_STRAIGHT
+        ld (iy+4),60
+        ld (iy+11),-6
+        ld hl,wint
+        inc (hl)
+        ld a,SFX_BOLT
+        jp sfx
+.break: call clear_shots
+        ld hl,CROWNAT
+        ld a,4                          ; the carpet
+        call set_tile
+        ld b,11
+.r:     push bc
+        ld a,b
+        add a,a
+        add a,b
+        call heading
+        ld a,T_STAR
+        bit 0,b
+        jr z,$+4
+        ld a,T_FLAME
+        ld (s_type),a
+        ld bc,116*256+84
+        call launch
+        pop bc
+        djnz .r
+        ld a,12
+        ld (flash),a
+        ld a,SFX_BLAST
+        jp sfx
+; one step of A towards C, D the heading if it is over it and E if under; Z: there already
+c_walk: and $FE
+        cp c
+        ret z
+        ld (ix+3),e
+        jr c,$+5
+        ld (ix+3),d
+        inc (ix+5)
+        call step
+        or 255
+        ret
+c_draw: ld de,tiles+CROWN*32
+        ld bc,32
+        ldir
+        ld hl,CROWNAT
+        ld a,CROWN
+        jp set_tile
+c_shots: db T_BOLT,T_FLAME,T_VENOM,T_STAR,T_ORB,T_HAMMER,T_FLAME,T_BOLT
+c_whole:
+ db $00,$00,$01,$80,$03,$C0,$01,$80
+ db $C7,$E3,$C5,$A3,$4D,$B2,$6F,$EE
+ db $7E,$7E,$7C,$3E,$7E,$7E,$7F,$FE
+ db $00,$00,$5B,$6C,$7F,$FE,$00,$00
+c_crack:
+ db $00,$00,$00,$80,$01,$C0,$02,$00
+ db $C7,$63,$4D,$33,$69,$72,$76,$F6
+ db $3D,$3E,$79,$9E,$7C,$BE,$7E,$FE
+ db $00,$00,$59,$34,$7C,$7E,$00,$00
 
 ; --- the wizard falls: FIN counts down; four poses, his soul leaves, another one comes ----------
 f_die:  ld a,(finev)

@@ -44,6 +44,19 @@ try:
             p("force", 1); check(f"stage {k + 1}: the arena", until(lambda: g("arena") == 1) and g("stage") == k); p("force", 0); p("lives", 5); a = zx.peek(s["score"], 3).hex(); p("bosshp", 1)
             zx.poke(s["cast"], [2]); p("pcount", 1, 9, 1, 1, 1, 1); p("cast", 2)
             if k < 7: check("  its boss dies and the next stage begins", until(lambda: g("stage") == k + 1 and g("arena") == 0 and running(), 25))
-            else: check("  the emperor dies: the end", until(lambda: g("stage") == 8 and not running(), 25))
+            else:
+                crown = lambda: zx.peek(s["map"] + 55)[0]; at = lambda: tuple(zx.peek(s["objs"] + 1, 2)); clock = lambda: zx.peek_word(s["frames"]); cue = {}; pos = {}; kinds = set()
+                check("  the emperor dies and leaves his crown", until(lambda: g("fin") >= 5 and crown() == 8, 20))
+                a0 = s["wint"]; n = s["fin"] + 1 - a0; word = lambda d, k: d[s[k] - a0] | d[s[k] + 1 - a0] << 8; f = 5; shots = []; p("glow", 25); p("life", 37)
+                while f >= 2:                                                                    # (one reading a time, all of the same update)
+                    d = zx.peek(a0, n); f, c, w = d[s["fin"] - a0], word(d, "frames"), d[0]
+                    if f and f not in cue: cue[f] = c; pos[f] = at()
+                    if f == 11 and w > len(shots): shots += [c] * (w - len(shots)); d = zx.peek(s["shots"], 16 * s["NSHOT"]); kinds |= {d[i] for i in range(0, len(d), 16) if d[i] not in (17, 255)}
+                    if f == 11 and w == 14: cracked = zx.peek(s["tiles"] + 256, 32)
+                    if f == 5: whole = zx.peek(s["tiles"] + 256, 32)
+                check("  the wizard goes to it and stands there", pos.get(8) == (112, 96), pos); check("  steps back", pos.get(11) == (112, 160)); check("  sixteen shots of six kinds, and the crown cracks", kinds >= {6, 11, 13, 14, 15, 16} and len(shots) == 16 and cracked != whole, (kinds, len(shots)))
+                late = {k: cue.get(k, 9999) - v for k, v in {6: 64, 7: 256, 8: 384, 9: 640, 10: 896, 11: 1034, 12: 1536, 2: 1680, 3: 1824}.items()}; check("  each thing on its bar", all(-4 <= v <= 6 for v in late.values()), late); off = [c - 1034 - 32 * k for k, c in enumerate(shots)]; check("  each shot on its beat", all(0 <= v <= 6 for v in off), off)
+                check("  his light and his life do not go down", g("glow") >= 20 and g("life") > 30, (g("glow"), g("life")))
+                check("  and the page of the end", until(lambda: g("stage") == 8 and not running(), 25), round(clock() / 50, 1)); time.sleep(2); space(); time.sleep(1); check("  no page of defeat: the title is next", not running()); space(); check("  and another game begins", until(running) and g("lives") == 3)
 finally: zx.close()
 print(what, "PASS" if not fails else "FAIL"); sys.exit(bool(fails))

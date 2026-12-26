@@ -1,13 +1,13 @@
 """capture.py stage|boss K, capture.py win K, or capture.py power NAME...: animations of the game, build/game/v_*.png.
-capture.py fall: the death of the wizard, v_fall.png; over K: of the last one, v_over.png. capture.py title: the title screen, build/game/title.png."""
+capture.py fall: the death of the wizard, v_fall.png; over K: of the last one, v_over.png; end: of the crown, v_end.png. capture.py title: the title screen, build/game/title.png."""
 import sys, time
 from zx import Spectrum, symbols, save_apng
 D = "build/game/"; what = sys.argv[1]; N = "game" if what == "title" else "engine"; s = symbols(f"{D}{N}.sym"); zx = Spectrum(f"{D}{N}.sna", 10700); p = lambda n, *v: zx.poke(s[n], list(v))
 def begin(k, warp): p("stage", k); p("warp", warp & 255, warp >> 8); p("event", 3); time.sleep(2.2); p("lives", 3)
-def record(name, n, each=lambda i: 0):
+def record(name, n, each=lambda i: 0, wait=.05, ms=120):
     fr = []
-    for i in range(n): each(i); zx.pause(); fr.append(zx.peek_bank(7 if zx.peek(s["port"])[0] & 8 else 5, 0, 6912)); zx.resume(); time.sleep(.05)
-    zx.keys({}); save_apng(fr, f"{D}v_{name}.png", 120)
+    for i in range(n): each(i); zx.pause(); fr.append(zx.peek_bank(7 if zx.peek(s["port"])[0] & 8 else 5, 0, 6912)); zx.resume(); time.sleep(wait)
+    zx.keys({}); save_apng(fr, f"{D}v_{name}.png", ms)
 def walk(i):                                                     # up, weaving, always firing
     if i % 6 == 0: p("life", 37); side = (0, 1, 0, 2)[i // 12 % 4]; zx.keys({0x7F: 1, 0xFB: 1, 0xDF: side} if side else {0x7F: 1, 0xFB: 1})
 def duel(i):
@@ -24,6 +24,9 @@ try:
     elif what == "over": k = int(sys.argv[2]); begin(k, 188 if k else 1500); p("force", int(k > 0)); time.sleep(1.5); p("force", 0); p("souls", 0x47); p("life", 0); p("lives", 0); p("inv", 4); p("finev", 3); p("fin", s["FALLING"]); record("over", 100)
     elif what == "stage": k = int(sys.argv[2]); begin(k, 1700); record(f"stage{k + 1}", 90, walk)
     elif what == "boss": k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(.6); record(f"boss{k + 1}", 80, duel)
+    elif what == "end": begin(7, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(1.2); p("life", 37); p("bosshp", 1); p("pcount", 1, 9, 1, 1, 1, 1); p("cast", 2)
+        while zx.peek(s["fin"])[0] < 4: time.sleep(.1)
+        record("end", 190, wait=.12, ms=210)
     elif what == "win":
         k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(1.2); p("life", 37); p("bosshp", 1); p("pcount", 1, 9, 1, 1, 1, 1); p("cast", 2); record(f"win{k + 1}", 100)
     else:

@@ -181,7 +181,9 @@ events: xor a
         ld bc,3
         ldir
         jr .no
-.show:  call front
+.show:  ld a,(stage)                    ; the page of the end is enough for who wins
+        cp 8
+        call nz,front
         jp title
 .next:  ld hl,stage
         inc (hl)

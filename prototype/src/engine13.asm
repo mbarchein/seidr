@@ -5,7 +5,7 @@
 ; Solid tiles stop the wizard and the troops, tall ones also the shots. Guards rise
 ; from behind the parapets to shoot. Traps, food and six powers (keys 1 to 6) are
 ; tiles that act under the wizard's feet.
-; From the command line: WROWS, ISR_T, CAM0, NSPR; from scene.inc: BOSSID...
+; From the command line: WROWS, CAM0, NSPR; from scene.inc: BOSSID...
 ; Object (16 bytes): +0 type, +1 x, +2 y+32, +3 direction (0 north, clockwise),
 ;   +4 timer, +5 animation, +6 slowness mask, +7 x limit, +8 attack timer,
 ;   +9 state (0 walks, 1 prepares, 2 rushes, 3 boss returns, 4 guard behind a
@@ -122,6 +122,12 @@ start:  di
         ld a,e
         djnz .g
         ENDIF
+        IF BOSSID
+        ld hl,song_boss
+        ELSE
+        ld hl,song_stage
+        ENDIF
+        call music_play
         ei
         jp main
 hl16:   ld a,l                          ; A = HL / 16, the map row
@@ -1592,6 +1598,8 @@ scradr: ld a,d                          ; HL = hidden screen, cell row D, column
         ld h,a
         ret
         include "objs.inc"
+        include "music.asm"
+        include "songs.inc"
 ltx:    db 0
 lty:    db 0
         DISPLAY "free under $8000: ",/D,$7FF0-$
@@ -1624,14 +1632,23 @@ main:   ld a,(hold)                     ; tests stop here, with no sprites on th
         ld a,(sync)
         or a
         jr z,.flip
-.w:     halt                            ; one update every RATE frames
-        ld a,(frames)
-        ld hl,last
+.w:     ld a,(frames)                   ; one update every RATE frames; a late one does not
+        ld hl,last                      ; wait, and the next ones make up for it
         sub (hl)
         ld hl,rate
         cp (hl)
-        jr c,.w
-        ld a,(frames)
+        jr nc,.due
+        halt
+        jr .w
+.due:   ld c,a
+        ld a,(last)
+        add a,(hl)
+        ld (last),a
+        ld a,c
+        sub (hl)
+        cp 3
+        jr c,.flip
+        ld a,(frames)                   ; too late to make up for
         ld (last),a
 .flip:  ld a,(port)
         xor 8
@@ -2544,20 +2561,18 @@ points: ld hl,score+2                   ; A more, in BCD
         ret
 
 isr:    push af
+        push bc
+        push de
         push hl
+        push ix
         ld hl,(frames)
         inc hl
         ld (frames),hl
-        IF ISR_T > 0
-        push bc
-        ld bc,ISR_T/26
-.d:     dec bc
-        ld a,b
-        or c
-        jr nz,.d
-        pop bc
-        ENDIF
+        call music_frame
+        pop ix
         pop hl
+        pop de
+        pop bc
         pop af
         ei
         reti

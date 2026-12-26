@@ -3,7 +3,7 @@ import math, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import art as A, bosses as BS, music as M, stages as ST
 out = sys.argv[1]; put = lambda n, d: open(f"{out}/{n}", "wb").write(d); txt = lambda n, s: open(f"{out}/{n}", "w").write(s)
-FRONT_ROOM = 3512
+FRONT_ROOM = 3420
 # --- graphics ready to draw, by bank; the boss of each stage is made in bank 6 as it begins
 old = A.base(out, 32, 22, "crowd"); S = A.SPRITES
 S["catapult"] = [[d[0], d[1], d[1]] for d in S["catapult"]]; S["boss"] = None
@@ -31,8 +31,12 @@ txt("sprites.inc", "ftab:\n" + "\n".join(ftab) + "\n"); txt("types.inc", "\n".jo
 # --- texts: those of a stage go packed with it, the others with the logo
 CH = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .-,'!"; F = dict(A.FONT); F[" "] = [0] * 5; F.setdefault(".", [0, 0, 0, 0, 2]); F.setdefault("-", [0, 0, 7, 0, 0]); F.setdefault(",", [0, 0, 0, 2, 4]); F.setdefault("'", [2, 2, 0, 0, 0]); F.setdefault("!", [2, 2, 2, 0, 2])
 def line(row, col, attr, s, big=0): return bytes([row | big << 7, col, attr]) + bytes(CH.index(c) for c in s) + b"\xff"
-mid = lambda s: 16 - (len(s) + 1) // 4; big = lambda s: 16 - len(s) // 2; RED, GRN, CYA, YEL, WHI, MAG = 66, 68, 69, 70, 71, 67
-def page(*lines): return b"".join(line(r, big(s) if g else mid(s), c, s, g) for r, c, s, g in lines) + b"\xff"
+RED, GRN, CYA, YEL, WHI, MAG = 66, 68, 69, 70, 71, 67
+def centred(r, c, s, g):
+    """A line in the middle, to 4 pixels: small letters are 4 wide, a space before them moves them; a row + 64 moves the big ones (line_end)."""
+    if g: return line(r | (len(s) & 1) << 6, 16 - (len(s) + 1) // 2, c, s + " " * (len(s) & 1), 1)
+    x = round((128.5 - 2 * len(s)) / 4); return line(r, x // 2, c, " " * (x & 1) + s)
+def page(*lines): return b"".join(centred(*l) for l in lines) + b"\xff"
 FIXED = dict(x_title=page((17, WHI, "PRESS SPACE", 1), (20, CYA, "Q A O P  WALK     SPACE  FIRE     1 TO 6  POWERS", 0), (21, RED, "GATHER SOULS TO KEEP YOUR LIGHT ALIVE", 0)),
     x_over=page((8, RED, "THE LIGHT IS GONE", 1), (12, CYA, "THE EMPEROR HAS YOUR NAME", 0)),
     x_end=page((3, YEL, "THE EMPEROR FALLS", 1), (7, WHI, "THE CROWN IS ASH. NO HEAD WILL EVER WEAR IT AGAIN.", 0), (9, WHI, "NORWAY WILL SAY THERE NEVER WAS A MAGE.", 0), (11, WHI, "BUT IN EVERY HEARTH THE FIRE NOW BURNS BLUE,", 0), (12, WHI, "AND THE SOULS YOU CARRIED HAVE GONE HOME.", 0), (16, MAG, "SEIDR", 1), (19, CYA, "THE END", 0)))

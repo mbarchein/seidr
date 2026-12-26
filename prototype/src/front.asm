@@ -426,23 +426,7 @@ f_win:  ld a,4                          ; nothing hurts him, and he does not fli
         ld a,SFX_PICK
         call sfx
         ld hl,pose
-f_pose: ld de,ftab+24                   ; the three frames that look down
-        ld bc,6
-        ldir
-        ret
-f_spot:  call rnd                        ; BC = somewhere in the body
-        and 31
-        ld b,a
-        ld a,(bpos)
-        add a,b
-        ld b,a
-        call rnd
-        and 31
-        ld c,a
-        ld a,(bpos+1)
-        add a,c
-        ld c,a
-        ret
+        jp f_pose
 
 ; --- the emperor is dead: his crown. The clock of the music (FRAMES, 0 at its first note) leads it
 ; all, so that what is seen falls on the bars of the song "end" of tools/music.py. FIN: 4 the crown
@@ -452,7 +436,6 @@ CROWN   equ 8                           ; the tile of the water, which this aren
 CROWNAT equ map+3*16+7                  ; x 112 to 127, y 80 to 95
 C_BACK  equ 640
 C_FIRE  equ 1034                        ; a shot flies 22 frames: it hits on the beat
-c_cues: dw 64,256,384,C_BACK,896,C_FIRE,1536,1680 ; when the states 5 to 12 end
 f_crown: or a                           ; A = FIN - 4
         jp z,.appear
         ld c,a
@@ -667,27 +650,12 @@ f_crown: or a                           ; A = FIN - 4
         ld (flash),a
         ld a,SFX_BLAST
         jp sfx
-; one step of A towards C, D the heading if it is over it and E if under; Z: there already
-c_walk: and $FE
-        cp c
-        ret z
-        ld (ix+3),e
-        jr c,$+5
-        ld (ix+3),d
-        inc (ix+5)
-        call step
-        or 255
-        ret
 c_draw: ld de,tiles+CROWN*32
         ld bc,32
         ldir
         ld hl,CROWNAT
         ld a,CROWN
         jp set_tile
-f_same: db 0,1,2,3,4,5,6,7
-f_down: db 0,0,0,1,1,1,2,5
-        ASSERT high f_same = high (f_down+7) ; (F_LAST adds only to the low byte)
-c_shots: db T_BOLT,T_FLAME,T_VENOM,T_STAR,T_ORB,T_HAMMER,T_FLAME,T_BOLT
 c_whole:
  db $00,$00,$01,$80,$03,$C0,$01,$80
  db $C7,$E3,$C5,$A3,$4D,$B2,$6F,$EE
@@ -1487,6 +1455,7 @@ f_clear: ld hl,$5800                    ; colours first
         ret
 
 ; lines of text at HL: row (+128, twice as big), column, colour, letters, 255; 255 after the last
+page_eol: call line_end
 page_text: ld a,(hl)
         cp 255
         ret z
@@ -1502,7 +1471,7 @@ page_text: ld a,(hl)
 .ch:    ld a,(hl)
         inc hl
         cp 255
-        jr z,page_text
+        jr z,page_eol
         push hl
         push bc
         ld e,a

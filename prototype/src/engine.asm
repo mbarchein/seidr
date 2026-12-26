@@ -150,6 +150,74 @@ unpack_from: call page
         call unpack
         ld a,4
         jp page
+; the end of a line of PAGE_TEXT in the rows B and B + 1: with the bit 6, half a cell to the right
+line_end: bit 6,b
+        ret z
+        push hl
+        call .row
+        inc b
+        call .row
+        pop hl
+        ret
+.row:   push bc
+        ld a,b
+        and 24
+        or $40
+        ld h,a
+        ld a,b
+        rrca
+        rrca
+        rrca
+        and $E0
+        ld l,a
+        ld c,8
+.ln:    ld b,32
+        xor a
+.by:    rrd
+        inc l
+        djnz .by
+        ld a,l
+        sub 32
+        ld l,a
+        inc h
+        dec c
+        jr nz,.ln
+        pop bc
+        ret
+; things of the scenes of src/front.asm, here because its bank is full
+c_cues: dw 64,256,384,C_BACK,896,C_FIRE,1536,1680 ; when the states 5 to 12 end
+; one step of A towards C, D the heading if it is over it and E if under; Z: there already
+c_walk: and $FE
+        cp c
+        ret z
+        ld (ix+3),e
+        jr c,$+5
+        ld (ix+3),d
+        inc (ix+5)
+        call step
+        or 255
+        ret
+f_same: db 0,1,2,3,4,5,6,7
+f_down: db 0,0,0,1,1,1,2,5
+        ASSERT high f_same = high (f_down+7) ; (F_LAST adds only to the low byte)
+c_shots: db T_BOLT,T_FLAME,T_VENOM,T_STAR,T_ORB,T_HAMMER,T_FLAME,T_BOLT
+f_pose: ld de,ftab+24                   ; the three frames that look down
+        ld bc,6
+        ldir
+        ret
+f_spot:  call rnd                        ; BC = somewhere in the body
+        and 31
+        ld b,a
+        ld a,(bpos)
+        add a,b
+        ld b,a
+        call rnd
+        and 31
+        ld c,a
+        ld a,(bpos+1)
+        add a,c
+        ld c,a
+        ret
 ; HL to DE in the bank 6, BC bytes, for the code of bank 4
 to_bank6: push bc
         ld a,6

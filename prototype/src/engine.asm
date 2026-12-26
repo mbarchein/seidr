@@ -4076,13 +4076,12 @@ dimrow: push de                         ; HL = dim colours, row A, column ACOL
         call dimrow0
         pop de
         ret
-dimrow0: ld hl,ctop                     ; the same, column DE
+dimrow0: ld hl,ctop                     ; the same, DE = column + offset from CDIM
         add a,(hl)
         cp WROWS
         jr c,$+4
         sub WROWS
         call crow_addr
-        ld d,0
         add hl,de
         push de
         ld de,cdim

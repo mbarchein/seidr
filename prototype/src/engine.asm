@@ -261,7 +261,9 @@ light:  ld hl,gtick
         jr z,.dark
         dec (hl)
         jr halo_size
-.dark:  ld hl,life
+.dark:  ld a,8                          ; the dark bites faster than the light fades
+        ld (gtick),a
+        ld hl,life
         ld a,(hl)
         cp 2
         ret c
@@ -1444,8 +1446,21 @@ respawn: call rnd                       ; back at the top, perhaps another one
         ld a,236
         ld (ix+7),a
         call rnd
-        and $7E
-        add a,56
+        and $7E                         ; up to 64 pixels to a side of the wizard: no way round
+        ld l,a
+        ld a,(objs+1)
+        srl a
+        srl l
+        add a,l
+        sub 32                          ; (halves, so as not to go past 255)
+        jr c,.lo
+        cp 14
+        jr nc,.hi
+.lo:    ld a,14
+.hi:    cp 103
+        jr c,$+4
+        ld a,103
+        add a,a
         ld (ix+1),a
         ld (ix+2),14
         ld (ix+3),4
@@ -2683,7 +2698,7 @@ shot:   inc (ix+5)
         jr nc,.fd
         inc (hl)
 .fd:    ld a,(glow)
-        add a,5
+        add a,3
         cp GLOW
         jr c,$+4
         ld a,GLOW

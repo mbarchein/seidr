@@ -126,7 +126,7 @@ do_stage: ld sp,$BFFE
         ld a,(frames)
         ld (last),a
         jp main
-charges: db 1,0,0,1,0,0
+charges: db 1,1,1,1,1,1
 play:   di
         call music_play
         ld hl,0                         ; FRAMES counts from the first note

@@ -261,9 +261,9 @@ def hud(top, kind="A"):
             for y in range(2, 7):
                 if y in (2, 6) or x in (0, n * 8 - 3) or x < full: put(cx * 8 + x, (top + r) * 8 + y)
         for i in range(n): at[top + r][cx + i] = 64 | col
-    text(0, 0, "SCORE", RED); text(3, 0, " 013750", WHI); text(7, 0, "HIGH", RED); text(10, 0, " 050000", WHI)
-    text(0, 1, "LIFE", RED); bar(2, 1, 5, 27, RED)
-    text(8, 1, dict(A="GLOW", B="HUNT", C="PAGE").get(kind), YEL if kind == "A" else GRN); bar(10, 1, 5, 21, YEL if kind == "A" else GRN); text(16, 1, "LIVES", CYA)
+    text(0, 0, "SCORE", RED); text(3, 0, " 000000", WHI); text(7, 0, "HIGH", RED); text(10, 0, " 005000", WHI)
+    text(0, 1, "LIFE", RED); bar(2, 1, 5, 38, RED)
+    text(8, 1, dict(A="GLOW", B="HUNT", C="PAGE").get(kind), YEL if kind == "A" else GRN); bar(10, 1, 5, 38, YEL if kind == "A" else GRN); text(16, 1, "LIVES", CYA)
     for i, (k, pic) in enumerate(PICON.items()):
         cx = 20 + i * 2
         for y in range(8):

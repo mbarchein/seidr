@@ -14,7 +14,7 @@ def look(name, first=0, least=2):
     good = len(off) >= least and max(map(abs, off)) <= 1; bad += not good; print("ok  " if good else "FAIL", name, off, flush=True)
 def space(): zx.keys({0x7F: 1}); time.sleep(.25); zx.keys({})
 try:
-    time.sleep(3); look("title", 17); space(); time.sleep(1.5); look("stage 1")
+    time.sleep(2); space(); time.sleep(3); look("title", 17); space(); time.sleep(1.5); look("stage 1")
     def go(stage, event, wait=2.2): zx.poke(s["stage"], [stage]); zx.poke(s["event"], [event]); time.sleep(wait)
     space(); time.sleep(3)
     zx.poke(s["life"], [6]); zx.poke(s["glow"], [3]); zx.poke(s["stage"], [1]); zx.poke(s["event"], [3]); seen = []; t = time.time()

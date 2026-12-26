@@ -13,7 +13,7 @@ def pack(data, n):
 def trim(d): return d.rstrip(b"\0") or b"\0"
 order = (0, 1, 3, 4, 6, 7)
 with ThreadPoolExecutor(4) as pool:
-    jobs = [pool.submit(pack, trim(bank[b]) if b != 7 else trim(bank[5][:6912] + bank[7][6912:]), f"tape{b}") for b in order]; last = pool.submit(pack, bank[5][0x1B00:] + bank[2][:0x3D00], "tapemain")
+    jobs = [pool.submit(pack, trim(bank[b]), f"tape{b}") for b in order]; last = pool.submit(pack, bank[5][0x1B00:] + bank[2][:0x3D00], "tapemain")
 packed = [(b, j.result()) for b, j in zip(order, jobs)]; main = last.result()
 for b, d in packed: assert len(d) < 0x3E00, (b, len(d))
 at = 0xBE80 - len(main)          # ends past its own output

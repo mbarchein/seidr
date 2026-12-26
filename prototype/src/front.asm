@@ -2,10 +2,21 @@
 ; What is not played: title, stages, ends. It runs in bank 4 and draws on the
 ; screen of bank 5, the only one it can see; rows 22 and 23 are the panel.
 ; =============================================================================
-f_title: call f_clear
-        ld a,25
+f_load: call f_song
+.w:     ld hl,seed                      ; until any key is pressed
+        inc (hl)
+        halt
+        xor a
+        in a,($FE)
+        cpl
+        and 31
+        jr z,.w
+        ret
+f_song: ld a,25
         call f_tune
-        call play
+        jp play
+f_title: call f_song
+f_logo: call f_clear                    ; (the music goes on from the loading screen)
         ld a,16                         ; the logo, and the texts
         ld b,128
         call f_image

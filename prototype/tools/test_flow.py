@@ -16,7 +16,8 @@ def space(): time.sleep(.4); zx.keys({0x7F: 1}); time.sleep(.3); zx.keys({})
 try:
     time.sleep(1.5)
     if what in ("start", "deaths"):
-        check("the title waits", not running()); space(); check("space begins stage 1", until(running) and g("stage") == 0 and g("lives") == 3)
+        screen = lambda: zx.peek_bank(5, 0, 6144) == open(D + "loading.scr", "rb").read()[:6144]
+        check("the loading screen stays, with the music", screen() and not running() and any(zx.peek(s["m_ay"], 11)[8:11])); space(); time.sleep(2); check("a key brings the title", not screen()); check("the title waits", not running()); space(); check("space begins stage 1", until(running) and g("stage") == 0 and g("lives") == 3)
     if what == "deaths":
         spikes = lambda: (zx.poke(s["map"] + 1408, [15] * 640), zx.poke(s["objs"] + 1, [122, 130]))
         own = zx.peek(s["ftab"] + 24, 6)

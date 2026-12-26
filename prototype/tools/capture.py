@@ -19,7 +19,7 @@ def duel(i):
         zx.keys(r)
 try:
     time.sleep(1.2)
-    if what == "title": time.sleep(3); save_apng([zx.visible_screen(s["port"])], D + "title.png")
+    if what == "title": time.sleep(2); zx.keys({0x7F: 1}); time.sleep(.2); zx.keys({}); time.sleep(3); save_apng([zx.visible_screen(s["port"])], D + "title.png")
     elif what == "fall": begin(0, 1500); time.sleep(1.5); p("lives", 3); p("life", 0); p("lives", 2); p("inv", 4); p("finev", 3); p("fin", s["FALLING"]); record("fall", 45)
     elif what == "over": k = int(sys.argv[2]); begin(k, 188 if k else 1500); p("force", int(k > 0)); time.sleep(1.5); p("force", 0); p("souls", 0x47); p("life", 0); p("lives", 0); p("inv", 4); p("finev", 3); p("fin", s["FALLING"]); record("over", 100)
     elif what == "stage": k = int(sys.argv[2]); begin(k, 1700); record(f"stage{k + 1}", 90, walk)

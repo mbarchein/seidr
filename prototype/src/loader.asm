@@ -36,10 +36,6 @@ loader: ld sp,$BFFE
         ld de,L_MAIN
         call load
         di
-        ld hl,$C000                     ; the panel waits in bank 7, paged last
-        ld de,$4000
-        ld bc,6912
-        ldir
         ld hl,MAIN_AT
         ld de,$5B00
         call unpack

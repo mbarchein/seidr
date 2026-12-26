@@ -58,7 +58,7 @@ K_SOUL  equ 6
 
         include "sizes.inc"
         org $4000
-        incbin "panel.scr"
+        incbin "loading.scr"            ; as the tape leaves it
         org $5B00
 ; the data of the stage: unpacked here in one go
 map:    ds 16*MAPROWS
@@ -99,9 +99,21 @@ start:  di
         out ($FE),a
         ld a,(quick)
         or a
+        ld hl,f_load                    ; the loading screen stays until a key
+        call z,front
+        ld a,7
+        call page
+        ld hl,$C000
+        ld de,$4000
+        ld bc,6912
+        ldir
+        ld a,(quick)
+        or a
         jr nz,new_game
+        ld hl,f_logo
+        jr title.on
 title:  ld hl,f_title
-        call front
+.on:    call front
         xor a
         ld (stage),a
 new_game:
@@ -4254,6 +4266,8 @@ rl7     equ $BF01                       ; over the table of the interrupt, under
         org $C000
         incbin "bank6.bin"
         PAGE 7
+        org $C000
+        incbin "panel.scr"              ; its first picture: it goes to the screen 5 as the game begins
         org $DB00
         incbin "bank7.bin"
         PAGE 0

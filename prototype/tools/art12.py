@@ -372,7 +372,7 @@ def main():
     for i, e in enumerate(EXTRA, 13): t[i], t[32 + i] = e[3], 64 | e[2]
     for i, v in enumerate(PROPS): t[64 + i] = v
     m = bytearray(open(f"{out}/map.bin", "rb").read()); posts = feature(m); open(f"{out}/map.bin", "wb").write(m)
-    open(f"{out}/tiles.bin", "ab").write(b"".join(bytes(sum(b << (7 - i) for i, b in enumerate(map(int, row[k:k + 8])))) for e in EXTRA for row in e[1] for k in (0, 8)))
+    open(f"{out}/tiles.bin", "ab").write(bytes(sum(b << (7 - i) for i, b in enumerate(map(int, row[k:k + 8]))) for e in EXTRA for row in e[1] for k in (0, 8)))
     open(f"{out}/tilecol12.bin", "wb").write(t)
     bm, at = hud(kind, {"emperor": "EMPEROR"}.get(scene, scene.upper()) if boss else None, rows, BOSSES.index(scene) + 1 if boss else 3)
     scr = bytearray(6912)

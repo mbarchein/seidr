@@ -2880,7 +2880,7 @@ bolt:   ld a,(nspr)
         jr .next
 points: call points_q                   ; A more, in BCD
         jp redraw
-points_q: ld hl,score+2                 ; the panel will show it with the next change
+points_q: ld hl,score+2                 ; the panel will show it with the next change;
         add a,(hl)
         daa
         ld (hl),a
@@ -2894,6 +2894,11 @@ points_q: ld hl,score+2                 ; the panel will show it with the next c
         adc a,0
         daa
         ld (hl),a
+        ld hl,hudd                      ; but if only one of the two screens has the last one,
+        ld a,(hl)                       ; both again: they would show each its own by turns
+        or a
+        ret z
+        ld (hl),2
         ret
 
 ; The stack may be reading a graphic (BLIT): the return address has just been

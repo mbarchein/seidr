@@ -1,0 +1,13 @@
+# Gallery of sketches at http://localhost:8081 (image built in ../indypinball)
+services:
+  web:
+    image: reliquia-dev
+    network_mode: bridge              # no network of its own: the address pools were full
+    working_dir: /work
+    user: "${UID:-1000}:${GID:-1000}"
+    command: python3 -m http.server 8081 --bind 0.0.0.0 --directory /work/gallery
+    ports:
+      - "${WEB_BIND:-0.0.0.0}:8081:8081"
+    volumes:
+      - ./gallery:/work/gallery:ro
+    restart: unless-stopped

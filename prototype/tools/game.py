@@ -21,7 +21,7 @@ for name in A.ORDER:
                 for s, W in zip(shifts, widths): banks[b] += A.pack(fr[d][f], s, W)
             ptr.append(seen[key])
     n = 4 // len(shifts); widths, offs = [v for v in widths for _ in range(n)], [v for v in offs for _ in range(n)]
-    ftab.append(" dw " + ",".join(map(str, ptr))); types.append(f" db {b},{h},0,0,{','.join(map(str, widths))}\n dw {','.join(map(str, offs))}")
+    ftab.append(" dw " + ",".join(map(str, ptr))); types.append(f" db {b},{h}\n dw ftab+{48 * A.ORDER.index(name)}\n db {','.join(map(str, widths))}\n dw {','.join(map(str, offs))}")
 txt("sprites.inc", "ftab:\n" + "\n".join(ftab) + "\n"); txt("types.inc", "\n".join(types) + "\n")
 # --- what each stage unpacks
 R = old; shapes = dict(STARKADR=BS.starkadr, GULLVEIG=BS.gullveig, JORMUNGANDR=BS.serpent, VOLUNDR=BS.volundr); shapes["THE EMPEROR"] = BS.emperor

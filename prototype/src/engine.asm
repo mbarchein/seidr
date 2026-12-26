@@ -1588,6 +1588,14 @@ hud:    ld hl,hudd
         ld c,a
         ld b,5
         ld de,WROWS*256+256+10
+        call bar
+        ld a,(arena)
+        or a
+        ret z
+        ld a,(bosshp)
+        ld c,a
+        ld b,8
+        ld de,WROWS*256+24
         jp bar
 .full:  dec (hl)
         ld de,WROWS*256+256+21          ; how many of each power
@@ -1620,15 +1628,7 @@ hud:    ld hl,hudd
         or $F0
         ld b,a
         call digits
-        ld a,(arena)
-        or a
-        jr z,.nb
-        ld a,(bosshp)
-        ld c,a
-        ld b,8
-        ld de,WROWS*256+24
-        call bar
-.nb:    ld de,WROWS*256+3
+        ld de,WROWS*256+3
         ld bc,score
         call .six
         ld a,(tick)                     ; the best one, only as the stage begins
@@ -2489,7 +2489,9 @@ bossdmg: ld b,a                         ; the boss loses A, less the harder it i
         ld (bosshp),a
         or a
         jr z,.z
-        jp redraw
+        ld a,2
+        ld (hudg),a
+        ret
 .z:     xor a
         ld (bosshp),a
         ld (bcnt),a
@@ -2925,7 +2927,7 @@ bolt:   ld a,(nspr)
         ld a,4
         call bossdmg
         ld a,$10
-        call points
+        call points_q
         jp burst
 .troop:
         sub (hl)
@@ -2963,7 +2965,9 @@ bolt:   ld a,(nspr)
         jp burst
 .none:  inc hl
         jr .next
-points: ld hl,score+2                   ; A more, in BCD
+points: call points_q                   ; A more, in BCD
+        jp redraw
+points_q: ld hl,score+2                 ; the panel will show it with the next change
         add a,(hl)
         daa
         ld (hl),a
@@ -2977,8 +2981,6 @@ points: ld hl,score+2                   ; A more, in BCD
         adc a,0
         daa
         ld (hl),a
-        ld a,2
-        ld (hudd),a
         ret
 
 ; The stack may be reading a graphic (BLIT): the return address has just been
@@ -3139,9 +3141,12 @@ draw:   ld l,(ix+0)
         jr nz,$+3
         ld a,(hl)
         ld (.h),a
-        ld a,l
-        add a,3
-        ld l,a
+        inc l
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        ld (.tab),de
+        inc l
         ld a,(ix+1)
         and 6
         ld e,a
@@ -3178,19 +3183,8 @@ draw:   ld l,(ix+0)
         add a,a
         ld e,a
         ld d,0
-        ld a,(ix+0)
-        ld l,a
-        ld h,d
-        add hl,hl                       ; type * 48
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld b,h
-        ld c,l
-        add hl,hl
-        add hl,bc
-        add hl,de
-        ld de,ftab
+.tab equ $+1
+        ld hl,0
         add hl,de
         ld a,(hl)
         inc hl
@@ -3616,7 +3610,68 @@ copy_list:                              ; y, rows, column, width ... 255
         pop hl
         jr copy_list
 copy_rect:                              ; B y, C rows, E column, D width
-        ld a,32
+        ld a,d
+        cp 2
+        jr nz,.any
+        ld a,(top)
+        add a,b
+        jr c,.any
+        add a,c
+        jr c,.any
+        cp WH+1
+        jr nc,.any                      ; (the ring wraps inside)
+        sub c
+        call crow_addr
+        ld d,high ring
+        add hl,de                       ; (the ring begins a page)
+        ld a,b                          ; screen address
+        rrca
+        rrca
+        rrca
+        and $18
+        ld d,a
+        ld a,b
+        and 7
+        or d
+        ld d,a
+        call back
+        or d
+        ld d,a
+        ld a,b
+        add a,a
+        add a,a
+        and $E0
+        or e
+        ld e,a
+        ld a,c
+        ld bc,31
+        ld ixl,a
+.two:   ld a,(hl)
+        ld (de),a
+        inc l
+        inc e
+        ld a,(hl)
+        ld (de),a
+        dec e
+        add hl,bc
+        inc d
+        ld a,d
+        and 7
+        jr z,.next
+        dec ixl
+        jp nz,.two
+        ret
+.next:  ld a,e
+        add a,32
+        ld e,a
+        jr c,.ok2
+        ld a,d
+        sub 8
+        ld d,a
+.ok2:   dec ixl
+        jp nz,.two
+        ret
+.any:   ld a,32
         sub d
         ld (.add+1),a
         ld a,9                          ; into the row of LDI, two bytes each
@@ -3727,19 +3782,15 @@ copy_attrs:
         ld (hl),e
         inc hl
         ld a,(hl)
-        cp c
-        jr z,$+3
-        inc d
+        ld (.ox),a
         ld (hl),c
         inc hl
         ld a,(hl)
-        cp b
-        jr z,$+3
-        inc d
+        ld (.oy),a
         ld (hl),b
         ld a,d
         or a
-        jr z,.cells
+        jr z,.box
         call back
         add a,$18
         ld d,a
@@ -3758,29 +3809,86 @@ copy_attrs:
         ld hl,(csrc)
         or a
         call nz,.rows
-        jr .halo
+        jp .halo
+.box:   ld a,(.ox)                      ; the light has moved: undo the old one
+        cp c
+        jr nz,.mv
+        ld a,(.oy)
+        cp b
+        jr z,.cells
+.mv:
+.oy equ $+1
+        ld a,0
+        sub 5
+        jr nc,$+3
+        xor a
+        ld c,a                          ; rows C to OY + 5
+        ld a,(.oy)
+        add a,6
+        cp WROWS
+        jr c,$+4
+        ld a,WROWS
+        sub c
+        ld b,a
+.ox equ $+1
+        ld a,0
+        sub 6
+        jr nc,$+3
+        xor a
+        ld e,a
+        ld (acol),a
+        ld a,(.ox)
+        add a,7
+        cp 32
+        jr c,$+4
+        ld a,32
+        sub e
+        ld ixl,a
+        ld a,c
+        call crow_addr
+        ld d,0
+        add hl,de
+        call back
+        add a,$18
+        add a,h
+        ld h,a
+        ex de,hl
+        call .undo
 .cells: call alist                      ; undo the cells of this screen
 .u:     ld a,(hl)
         inc a
         jr z,.halo
         call acell
-.ur:    push bc
-        push hl
-        push de
+        call .undo
+        jr .u
+.undo:  push hl                         ; the B rows of IXL cells at DE, from the dim ring
         ld a,c
         call dimrow
+        ld a,32
+        sub ixl
+        ld (.gap+1),a
+.ur:    push bc
         ld b,0
         ld c,ixl
         ldir
-        pop de
-        ld hl,32
-        add hl,de
+.gap:   ld c,0
+        add hl,bc
         ex de,hl
-        pop hl
-        pop bc
-        inc c
+        add hl,bc
+        ex de,hl
+        ld a,h                          ; past the end of the ring of colours
+        cp high (cdim+WROWS*32)
+        jr c,.uw
+        jr nz,.uo
+        ld a,l
+        cp low (cdim+WROWS*32)
+        jr c,.uw
+.uo:    ld bc,-WROWS*32
+        add hl,bc
+.uw:    pop bc
         djnz .ur
-        jr .u
+        pop hl
+        ret
 .halo:  ld a,(wyc)
         sub 5
         ld c,a
@@ -3933,8 +4041,6 @@ wyc:    db 0
 wid:    db 0
 rnewp:  dw 0
 anewp:  dw 0
-rl5:    db 255
-        ds 4*NRECT
 rl7:    db 255
         ds 4*NRECT
 rnew:   ds 4*NRECT+1
@@ -3944,19 +4050,23 @@ al7:    db 255
         ds 5*NCELL
 anew:   ds 5*NCELL+1
 shots:  ds 16*NSHOT
-objs:   ds 16*7                         ; the wizard, then the enemies
         include "sprites.inc"           ; ftab: 24 graphics a type
         ALIGN 16
 types:  include "types.inc"
         ALIGN 256
-tilecol: incbin "tilecol.bin"
+tilecol: incbin "tilecol.bin",0,96
+objs:   ds 16*7                         ; the wizard, then the enemies
+        ds 48
 cdim:   ds WROWS*32
 clit:   ds WROWS*32
         dw 0
 buffer: ds 2*9*48
         ALIGN 256
 ring:   ds 32*WH
+rl5     equ $BD00                       ; under the jump of the interrupt; set as a stage begins
+        ASSERT rl5+4*NRECT+1 <= $BDBD
         ASSERT $ <= $BD00
+        DISPLAY "end of the buffer: ",buffer+864
         DISPLAY "free in bank 2: ",/D,$BD00-$,", before the ring ",/D,ring-buffer-864
         SLOT 3
         PAGE 0

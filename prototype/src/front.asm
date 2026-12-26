@@ -306,7 +306,9 @@ f_shift: ld a,(b_w)                     ; bytes a frame: 48 rows of B_W columns 
         inc hl
         ld (hl),48
         inc hl
+        ld (hl),low ftab_boss
         inc hl
+        ld (hl),high ftab_boss
         inc hl
         ld a,(b_w)
         ld b,4

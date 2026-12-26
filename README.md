@@ -11,5 +11,8 @@ enemies and boss. `tools/design.py` writes the design document.
     tools             gallery, sketches and design document
     tools/promo       advertisement and trailer: record.py, then build.sh; the text for YouTube
     gallery           web page, served at http://localhost:8081
+    site              web page of the game: build.py writes site/public
 
-See `prototype/README.md` to build. `gallery/emu` holds JSSpeccy 3 (GPL-3.0).
+`make` lists how to build the page and serve it.
+
+See `prototype/README.md` to build the game. `gallery/emu` holds JSSpeccy 3 (GPL-3.0).

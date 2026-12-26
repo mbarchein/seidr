@@ -429,6 +429,8 @@ set_tile: ld (hl),a
         djnz .ln
         ld a,(.col)
         ld (trect+2),a
+        ld a,2
+        ld (tleft),a
         ret
 .out:   pop de
         ret
@@ -465,7 +467,8 @@ set_tile: ld (hl),a
         ld (hl),a
         pop de
         ret
-trect:  db 255,0,0,2
+trect:  db 255,0,0,2,255
+tleft:  db 0
 
 ; --- the powers: 1 ring of fire, 2 sudden death, 3 dragon, 4 frost, 5 poison, 6 double --------
 powers: ld hl,flash
@@ -1606,7 +1609,7 @@ lty:    db 0
         ASSERT $ <= $7FF0
 
         org $8000
-main:   ld a,(hold)                     ; tests stop here, with no sprites on the ring
+main:   ld a,(hold)                     ; tests stop here
         or a
         jr nz,main
         ld hl,tick
@@ -1622,13 +1625,14 @@ main:   ld a,(hold)                     ; tests stop here, with no sprites on th
 .ns:    call powers
         call objects
         call move_shots
-        call draw_all
         ld a,7
         call page
         call show_window
+        call draw_all
+        ld a,7
+        call page
         call copy_attrs
         call hud
-        call restore_all
         ld a,(sync)
         or a
         jr z,.flip
@@ -2560,22 +2564,35 @@ points: ld hl,score+2                   ; A more, in BCD
         ld (hudd),a
         ret
 
-isr:    push af
+; The stack may be reading a graphic (BLIT): the return address has just been
+; written over the word it read last, which BC still holds. Pushing BC puts it
+; back; with the ordinary stack it does no harm.
+isr:    ld (.hl),hl
+        pop hl
+        ld (.ret),hl
         push bc
+        ld (.sp),sp
+        ld sp,isr_stack
+        push af
         push de
-        push hl
         push ix
         ld hl,(frames)
         inc hl
         ld (frames),hl
         call music_frame
         pop ix
-        pop hl
         pop de
-        pop bc
         pop af
+.sp equ $+1
+        ld sp,0
+        pop bc
+.hl equ $+1
+        ld hl,0
         ei
-        reti
+.ret equ $+1
+        jp 0
+        ds 36
+isr_stack:
 back:   ld a,(port)
         and 8
         ld a,$C0
@@ -2584,37 +2601,7 @@ back:   ld a,(port)
         ret
 
 ; --- sprites on the ring ------------------------------------------------------------------------
-        MACRO CELL last
-        ld a,(hl)
-        ld (bc),a
-        inc bc
-        ex de,hl
-        and (hl)
-        inc hl
-        or (hl)
-        inc hl
-        ex de,hl
-        ld (hl),a
-        IF last == 0
-        inc l
-        ENDIF
-        ENDM
-        MACRO NEXTROW w
-        ld a,l
-        add a,33-w
-        ld l,a
-        jr nc,$+3
-        inc h
-        dec ixl
-        ENDM
-
 draw_all:
-        ld hl,save
-        ld (savep),hl
-        ld hl,recs
-        ld (recp),hl
-        ld hl,rnew
-        ld (rnewp),hl
         ld a,(nspr)
         or a
         jr z,.wiz
@@ -2665,20 +2652,8 @@ draw_all:
         djnz .o
         xor a
         ld (hcut),a
-.wiz:   ld hl,trect                     ; a tile that changed: both screens copy it
-        ld a,(hl)
-        inc a
-        jr z,.nt
-        ld de,(rnewp)
-        push hl
-        ldi
-        ldi
-        ldi
-        ldi
-        pop hl
-        ld (hl),255
-        ld (rnewp),de
-.nt:    ld a,(twint)
+.wiz:
+        ld a,(twint)
         ld ix,twin
         cp 20                           ; it flickers before it goes
         jr nc,.tw
@@ -2705,8 +2680,24 @@ draw_all:
         ld ix,drake
         ld a,(ix+2)
         or a
-        ret z
-        jp draw
+        call nz,draw
+; the rectangles drawn stay with this screen, to be cleaned two updates later
+        ld hl,(rnewp)
+        ld (hl),255
+        inc hl
+        ld de,rnew
+        or a
+        sbc hl,de
+        ld b,h
+        ld c,l
+        ld hl,rl5
+        ld a,(port)
+        and 8
+        jr nz,$+5
+        ld hl,rl7
+        ex de,hl
+        ldir
+        ret
 hcut:   db 0
 
 draw:   ld l,(ix+0)
@@ -2830,216 +2821,137 @@ draw:   ld l,(ix+0)
         ld (hl),a
         inc hl
         ld (rnewp),hl
-        ld a,(top)
-        add a,b
-        jr c,.wr
-        cp WH
-        jr c,.nw
-.wr:    sub WH
-.nw:    ld b,a                          ; ring row
+        ld a,b                          ; screen address of the line B
+        rrca
+        rrca
+        rrca
+        and $18
+        ld h,a
+        ld a,b
+        and 7
+        or h
+        ld h,a
+        ld a,b
+        add a,a
+        add a,a
+        and $E0
         ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
         ld a,(ix+1)
         rrca
         rrca
         rrca
         and 31
-        ld (.col),a
         or l
         ld l,a
-        ld a,h
-        add a,high ring
+        call back
+        or h
         ld h,a
-        ld a,WH
-        sub b
-        cp c
-        jr nc,.one
+        cp $80
+        jr c,blit                       ; the screen of bank 5: the graphic can be read in place
+
+; the screen of bank 7 hides the graphic: it goes first to BUFFER
+        push hl
+        ld a,(wid)
+        add a,a
         ld b,a
+        ld h,0
+        ld l,h
+        push de
+        ld d,h
+        ld e,c
+.mul:   add hl,de
+        djnz .mul
+        pop de
         ld a,c
-        sub b
-        push af
-        ld a,b
-        call seg
-        pop af
-.col equ $+1
-        ld hl,ring
-        jp seg
-.one:   ld a,c
-
-; A rows of the graphic DE to HL, WID bytes wide, saving what was there
-seg:    ld ixl,a
-        ld bc,(savep)
-        push hl
-        ld hl,(recp)
-        ld (hl),c
-        inc hl
-        ld (hl),b
-        inc hl
-        ld (recp),hl
-        pop hl
-        ld (.r),a
-        ld a,l
-        ld (bc),a
-        inc bc
-        ld a,h
-        ld (bc),a
-        inc bc
-        ld a,(wid)
-        ld (bc),a
-        inc bc
-.r equ $+1
-        ld a,0
-        ld (bc),a
-        inc bc
-        ld a,(wid)
-        cp 3
-        jr z,.w3
-        jr c,.w2
-        cp 7
-        jp z,.w7
-        jp nc,.w9
-        jp .w4
-.w2:    CELL 0
-        CELL 1
-        NEXTROW 2
-        jp nz,.w2
-        ld (savep),bc
-        ret
-.w3:    CELL 0
-        CELL 0
-        CELL 1
-        NEXTROW 3
-        jp nz,.w3
-        ld (savep),bc
-        ret
-.w7:
-        DUP 6
-        CELL 0
-        EDUP
-        CELL 1
-        NEXTROW 7
-        jp nz,.w7
-        ld (savep),bc
-        ret
-
-.w4:
-        DUP 3
-        CELL 0
-        EDUP
-        CELL 1
-        NEXTROW 4
-        jp nz,.w4
-        ld (savep),bc
-        ret
-
-.w9:
-        DUP 8
-        CELL 0
-        EDUP
-        CELL 1
-        NEXTROW 9
-        jp nz,.w9
-        ld (savep),bc
-        ret
-
-restore_all:
-        ld hl,(recp)
-.n:     ld de,recs
-        or a
-        sbc hl,de
-        ret z
-        add hl,de
-        dec hl
-        ld d,(hl)
-        dec hl
-        ld e,(hl)
-        push hl
+        ld (.rows),a
+        ld b,h                          ; BC = bytes, a row of 32 LDI entered at its place
+        ld c,l
+        xor a
+        sub l
+        and 31
+        add a,a
+        ld (.in+1),a
         ex de,hl
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld a,(hl)
-        inc hl
-        ld c,(hl)
-        ld ixl,c
-        inc hl
+        ld de,buffer
+.in:    jr $+2
+.ldi:   DUP 32
+        ldi
+        EDUP
+        jp pe,.ldi
+        ld a,7
+        call page
+        ld de,buffer
+        pop hl
+.rows equ $+1
+        ld c,0
+
+; the graphic DE, C rows, WID bytes wide, at the screen address HL
+blit:   ld (.sp),sp
+        ld a,c
+        dec de
+        dec de
+        ex de,hl
+        di
+        ld sp,hl                        ; the word before, so that BC always holds the last one
+        pop bc
+        ei
+        ex de,hl
+        ld e,a
+        ld d,l
+        ld a,(wid)
         cp 3
-        jr z,.w3
         jr c,.w2
+        jr z,.w3
         cp 7
         jp z,.w7
         jp nc,.w9
         jp .w4
-.w2:    ldi
-        ldi
-        ld a,e
-        add a,30
-        ld e,a
-        jr nc,$+3
-        inc d
-        dec ixl
-        jr nz,.w2
-        pop hl
-        jr .n
-.w3:    ldi
-        ldi
-        ldi
-        ld a,e
-        add a,29
-        ld e,a
-        jr nc,$+3
-        inc d
-        dec ixl
-        jr nz,.w3
-        pop hl
-        jr .n
-.w7:
-        DUP 7
-        ldi
+        MACRO BYTES n
+        DUP n-1
+        pop bc
+        ld a,(hl)
+        and c
+        or b
+        ld (hl),a
+        inc l
         EDUP
-        ld a,e
-        add a,25
-        ld e,a
-        jr nc,$+3
-        inc d
-        dec ixl
-        jr nz,.w7
-        pop hl
-        jp .n
-
-.w4:
-        DUP 4
-        ldi
-        EDUP
-        ld a,e
-        add a,28
-        ld e,a
-        jr nc,$+3
-        inc d
-        dec ixl
-        jr nz,.w4
-        pop hl
-        jp .n
-
-.w9:
-        DUP 9
-        ldi
-        EDUP
-        ld a,e
-        add a,23
-        ld e,a
-        jr nc,$+3
-        inc d
-        dec ixl
-        jr nz,.w9
-        pop hl
-        jp .n
+        pop bc
+        ld a,(hl)
+        and c
+        or b
+        ld (hl),a
+        ENDM
+        MACRO WIDTH n
+.loop:  BYTES n
+        ld l,d
+        inc h
+        ld a,h
+        and 7
+        jr z,.cross
+        dec e
+        jp nz,.loop
+        jp blit.end
+.cross: ld a,l
+        add a,32
+        ld l,a
+        ld d,a
+        jr c,.third
+        ld a,h
+        sub 8
+        ld h,a
+.third: dec e
+        jp nz,.loop
+        jp blit.end
+        ENDM
+.w2:    WIDTH 2
+.w3:    WIDTH 3
+.w4:    WIDTH 4
+.w7:    WIDTH 7
+.w9:    WIDTH 9
+.end:
+.sp equ $+1
+        ld sp,0
+        ret
 
 ; --- two new rows at the top of the ring --------------------------------------------
 scroll_step:
@@ -3237,8 +3149,10 @@ copy_window:
         jp .next
 
 
-; --- the whole window if it scrolled since this screen was drawn, else the rectangles -------------
+; --- the whole window if it scrolled since this screen was drawn, else what the sprites covered ---
 show_window:
+        ld hl,rnew
+        ld (rnewp),hl
         ld hl,rl5
         ld de,stamp5
         ld a,(port)
@@ -3246,34 +3160,20 @@ show_window:
         jr nz,$+8
         ld hl,rl7
         ld de,stamp7
-        push hl
         ld a,(de)
         ld c,a
         ld a,(cam)
         ld (de),a
         cp c
-        jr z,.part
-        call copy_window
-        jr .keep
-.part:  pop hl
-        push hl
+        jp nz,copy_window
         call copy_list
-        ld hl,(rnewp)
-        ld (hl),255
-        ld hl,rnew
-        call copy_list
-.keep:  ld hl,(rnewp)
-        ld (hl),255
-        inc hl
-        ld de,rnew
+        ld hl,tleft                     ; a tile that changed: both screens copy it
+        ld a,(hl)
         or a
-        sbc hl,de
-        ld b,h
-        ld c,l
-        ex de,hl
-        pop de
-        ldir
-        ret
+        ret z
+        dec (hl)
+        ld hl,trect
+        jp copy_list
 stamp5: db 1                            ; (CAM is even: never equal at first)
 stamp7: db 1
 copy_list:                              ; y, rows, column, width ... 255
@@ -3607,8 +3507,6 @@ halo:   db 2,4,5,6,6,6,6,6,5,4,2
 wxc:    db 0
 wyc:    db 0
 wid:    db 0
-savep:  dw 0
-recp:   dw 0
 rnewp:  dw 0
 anewp:  dw 0
 rl5:    db 255
@@ -3622,7 +3520,6 @@ al7:    db 255
         ds 5*24
 anew:   ds 5*24+1
 shots:  ds 16*NSHOT
-recs:   ds 2*60
         include "sprites.inc"           ; ftab: 24 graphics a type
         ALIGN 16
 types:  include "types.inc"
@@ -3630,15 +3527,12 @@ types:  include "types.inc"
 tilecol: incbin "tilecol12.bin"
 cdim:   ds WROWS*32
 clit:   ds WROWS*32
-        IF BOSSID
-save:   ds 9*48+8+5*60+4*7*8+64+NSHOT*28+64
-        ELSE
-save:   ds 9*76+4*7*8+64+NSHOT*28+64
-        ENDIF
+        dw 0
+buffer: ds 2*9*48
         ALIGN 256
 ring:   ds 32*WH
         ASSERT $ <= $BD00
-        DISPLAY "free in bank 2: ",/D,$BD00-$
+        DISPLAY "free in bank 2: ",/D,$BD00-$,", before the ring ",/D,ring-buffer-864
         SLOT 3
         PAGE 0
         org $C000

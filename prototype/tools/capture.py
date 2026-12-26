@@ -24,7 +24,8 @@ try:
     elif what == "over": k = int(sys.argv[2]); begin(k, 188 if k else 1500); p("force", int(k > 0)); time.sleep(1.5); p("force", 0); p("souls", 0x47); p("life", 0); p("lives", 0); p("inv", 4); p("finev", 3); p("fin", s["FALLING"]); record("over", 100)
     elif what == "stage": k = int(sys.argv[2]); begin(k, 1700); record(f"stage{k + 1}", 90, walk)
     elif what == "boss": k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(.6); record(f"boss{k + 1}", 80, duel)
-    elif what == "end": begin(7, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(1.2); p("life", 37); p("bosshp", 1); p("pcount", 1, 9, 1, 1, 1, 1); p("cast", 2)
+    elif what == "end":
+        begin(7, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(1.2); p("life", 37); p("bosshp", 1); p("pcount", 1, 9, 1, 1, 1, 1); p("cast", 2)
         while zx.peek(s["fin"])[0] < 4: time.sleep(.1)
         record("end", 190, wait=.12, ms=210)
     elif what == "win":

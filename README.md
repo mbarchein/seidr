@@ -1,7 +1,7 @@
 # Seiðr
 
 A new game for the ZX Spectrum 128K, inspired by *Commando*: a renegade wizard
-flees the emperor of Norway through eight stages of vertical scroll.
+flees the emperor of Vargmark through eight stages of vertical scroll.
 
 The eight stages can be played from the title to the end, each with its own map,
 enemies and boss. `tools/design.py` writes the design document.

@@ -30,7 +30,7 @@ def bar(n, v): return f"<div>{n}</div><div class='t'><i style='width:{v / 4 * 10
 def band(title, body, cls=""): return f"<section class='band {cls}'><h2>{title}</h2>{body}</section>"
 def ul(*items): return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
 P = "<p style='margin-top:1em'>"
-BODY = f"<section class='band v'><div class='two'>{fig('loading', 'Loading screen')}<div><h1>Seiðr</h1><p>A renegade wizard flees the emperor of Norway through eight stages of vertical scroll. The light around the wizard fades with time and is fed with the souls of the fallen.</p><p>Platform: ZX Spectrum 128K. Language: English.</p></div></div></section>"
+BODY = f"<section class='band v'><div class='two'>{fig('loading', 'Loading screen')}<div><h1>Seiðr</h1><p>A renegade wizard flees the emperor of Vargmark through eight stages of vertical scroll. The light around the wizard fades with time and is fed with the souls of the fallen.</p><p>Platform: ZX Spectrum 128K. Language: English.</p></div></div></section>"
 BODY += band("Controls", table(("Key", "Action"), [("Q, A, O, P", "Movement in eight directions"), ("Space", "Fire in the direction faced"), ("1 to 6", "Invoke a power, if a charge remains")]))
 BODY += band("Terrain", f"<div class='two'>{fig('v_stage1', 'Stage 1, the dungeons')}<div>" + ul(
     "<b>Solid:</b> trees, graves, water, walls, parapets and stakes stop the wizard and the troops. Trees and walls also stop shots.",

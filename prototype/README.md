@@ -13,7 +13,7 @@ Tests, against the emulator (independent of each other, they can run at once):
     python3 tools/test_flow.py start|deaths|stages
     python3 tools/test_attacks.py [ENEMY or BOSS...]
     python3 tools/test_memory.py STAGE   # 0 to 7
-    python3 tools/test_music.py stage|boss|title
+    python3 tools/test_music.py stage|boss|title [fire]
     python3 tools/test_keys.py
     python3 tools/test_tape.py
     python3 tools/measure.py STAGE       # frames an update

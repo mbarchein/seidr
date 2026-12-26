@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""mktape.py NAME [OUT.tap]: a tape for the 128K from build/NAME/engine.sna and the loading screen."""
+"""mktape.py [--best]: build/game/seidr.tap, a tape for the 128K from game.sna and the loading screen."""
 import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 QUICK = [] if "--best" in sys.argv else ["-q"]; sys.argv = [a for a in sys.argv if a != "--best"]            # the optimal packing takes minutes
-name = sys.argv[1]; D = f"build/{name}/"; out = sys.argv[2] if len(sys.argv) > 2 else D + "seidr.tap"
-sna = open(D + "engine.sna", "rb").read(); start = int.from_bytes(sna[49179:49181], "little"); page = lambda i: sna[27 + i * 16384:27 + (i + 1) * 16384]
+D = "build/game/"; out = D + "seidr.tap"
+sna = open(D + "game.sna", "rb").read(); start = int.from_bytes(sna[49179:49181], "little"); page = lambda i: sna[27 + i * 16384:27 + (i + 1) * 16384]
 bank = {5: page(0), 2: page(1), sna[49181] & 7: page(2)}
 rest = sna[49183:]
 for i, b in enumerate(b for b in range(8) if b not in bank.copy()): bank[b] = rest[i * 16384:(i + 1) * 16384]

@@ -1,12 +1,12 @@
-"""bot.py STAGE [LIVES]: a player that looks at the memory: safest way up, always firing, stepping out of the way of shots.
+"""bot.py STAGE PART (0 the foot, 1 the middle, 2 the top, 3 the boss), 40 seconds: a player that looks at the memory: safest way up, always firing, stepping out of the way of shots.
 It tells how a stage treats him: it is there to balance the difficulty, not to prove anything."""
 import sys, time
 from collections import deque
 from zx import Spectrum, symbols
 import stages as S
-k = int(sys.argv[1]); s = symbols("build/game/engine.sym"); zx = Spectrum("build/game/engine.sna", 10600 + k); m, _ = S.level(k); pr = S.props(k); trap = {S.TID[n] for n in ("spikes", "plate", "snare")}
+k, part = int(sys.argv[1]), int(sys.argv[2]); START = (1872, 1250, 640, 6)[part]; s = symbols("build/game/engine.sym"); zx = Spectrum("build/game/engine.sna", 10600 + 4 * k + part); m, _ = S.level(k); pr = S.props(k); trap = {S.TID[n] for n in ("spikes", "plate", "snare")}
 bad = lambda x, y: any(pr[m[b // 16 * 16 + a // 16]] & 1 or m[b // 16 * 16 + a // 16] in trap for a in (x, x + 7) for b in (y, y + 5))
-W, H = 124, 1024; free = [[not bad(x * 2 + 2, y * 2) if x < 120 and y < H - 3 else False for x in range(W)] for y in range(H)]; far = [[9999] * W for _ in range(H)]; q = deque((x, 60) for x in range(W) if free[60][x])
+W, H = 124, 1024; free = [[not bad(x * 2 + 2, y * 2) if x < 120 and y < H - 3 else False for x in range(W)] for y in range(H)]; far = [[9999] * W for _ in range(H)]; q = deque((x, 38) for x in range(W) if free[38][x])
 for x, y in q: far[y][x] = 0
 D8 = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
 while q:
@@ -22,8 +22,8 @@ def press(d):
     zx.keys(r)
 hurts = lost = 0; aims = 0
 try:
-    time.sleep(1.2); zx.poke(s["stage"], [k]); zx.poke(s["event"], [3]); time.sleep(2.3); zx.poke(s["lives"], [9]); t0 = time.time(); life, arena, t1 = 37, 0, 0; lowest = 38; out = "ran out of time"; last = 9
-    while time.time() - t0 < 200:
+    time.sleep(1.2); zx.poke(s["stage"], [k]); zx.poke(s["warp"], list(((START + 184) % 2048).to_bytes(2, "little"))); zx.poke(s["event"], [3]); time.sleep(2.3); zx.poke(s["cam"], zx.peek(s["cam"], 2)); zx.poke(s["lives"], [9]); t0 = time.time(); life, arena, t1 = 37, 0, 0; lowest = 38; out = "ran out of time"; last = 9
+    while time.time() - t0 < 40:
         o = zx.peek(s["objs"], 112); cam = zx.peek_word(s["cam"]); sh = zx.peek(s["shots"], 16 * s["NSHOT"]); l, n = zx.peek(s["life"])[0], zx.peek(s["lives"])[0]; glow = zx.peek(s["glow"])[0]; lowest = min(lowest, glow)
         if l < life: hurts += 1
         life = l
@@ -54,5 +54,6 @@ try:
                     if abs(a + vx * st - (x + dx * 2 * st)) < r + 6 and abs(b + vy * st - (y + 4 + dy * 2 * st)) < r + 8: c += 90 / st ** .5; break
             if c < score: best, score = d, c
         press(best)
-    t = time.time(); print(f"stage {k + 1}: {out}; march {round((t1 or t) - t0)} s, boss {round(t - t1) if t1 else '-'} s, hits {hurts}, lives lost {lost}, least light {lowest}, score {zx.peek(s['score'], 3).hex()}, where {cam}", flush=True)
+    t = time.time() - t0; up = START - cam; hp = 61 - zx.peek(s["bosshp"])[0] if arena else 0
+    print(f"stage {k + 1} part {part}: {round(t)} s, {up} pixels up, hits {hurts}, lives lost {lost}, least light {lowest}, boss hurt {hp}/61, score {zx.peek(s['score'], 3).hex()}, {out if part == 3 else ''}", flush=True)
 finally: zx.close()

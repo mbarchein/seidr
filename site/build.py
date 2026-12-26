@@ -8,7 +8,7 @@ sys.path[:0] = [os.path.join(ROOT, "tools/promo"), os.path.join(ROOT, "prototype
 import art, stages, trailer as T
 ALL = sys.argv[1] != "page"
 if ALL: CLIPS, VIDEO = sys.argv[1:3]; T.CLIPS = CLIPS
-REL = "1"; URL = os.environ.get("SITE_URL", "https://mbarchein.itch.io/seidr/"); CODE = "https://github.com/mbarchein/seidr"
+REL = "1"; URL = os.environ.get("SITE_URL", "https://mbarchein.itch.io/seidr/"); CODE = "https://github.com/mbarchein/seidr"; YOUTUBE = "https://www.youtube.com/watch?v=Thgc_ZCcoZ8"
 e = html.escape; path = lambda *p: os.path.join(OUT, *p)
 if ALL: shutil.rmtree(OUT, ignore_errors=True); os.makedirs(path("img"))
 for f in ("style.css", "play.js"): shutil.copy(os.path.join(HERE, f), path(f))
@@ -91,6 +91,6 @@ runes = lambda a: f'<div class="runes" aria-hidden="true">{"".join(rune(k) for k
 size = lambda f: os.path.getsize(path(f))
 page = open(os.path.join(HERE, "template.html")).read()
 for k, v in dict(H_STORY=title("h2", ["One renegade wizard.", "An empire behind him."], "#000"), H_PLAY=title("h2", ["How to stay alive"], "#ff0"), H_POWERS=title("h2", ["Six forbidden powers"], "#0ff"), H_STAGES=title("h2", ["Eight stages.", "Eight lords of the North."], "#f00"),
-                 H_REAL=title("h2", ["On your Spectrum"], "#000"), RUNES_A=runes(0), RUNES_B=runes(4), STAGES=stage, POWERS=power, THINGS=things, REL=REL, URL=URL, CODE=CODE, TAPE=f"{size('seidr.tap') / 1024:.0f} KB", VIDEO=f"{size('trailer.mp4') / 1e6:.0f} MB").items(): page = page.replace("{{" + k + "}}", v)
+                 H_REAL=title("h2", ["On your Spectrum"], "#000"), RUNES_A=runes(0), RUNES_B=runes(4), STAGES=stage, POWERS=power, THINGS=things, REL=REL, URL=URL, CODE=CODE, YOUTUBE=YOUTUBE, TAPE=f"{size('seidr.tap') / 1024:.0f} KB", VIDEO=f"{size('trailer.mp4') / 1e6:.0f} MB").items(): page = page.replace("{{" + k + "}}", v)
 assert "{{" not in page; open(path("index.html"), "w").write(page)
 print(sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(OUT) for f in fs) // 1024, "KB")

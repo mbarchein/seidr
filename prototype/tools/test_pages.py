@@ -11,7 +11,7 @@ def look(name, first=0):
         while y < 176 and row(y): v |= row(y); y += 1
         if v: off.append(((255 - v.bit_length() + 1) + 255 - ((v & -v).bit_length() - 1)) / 2 - 127.5)
         y += 1
-    good = len(off) > 1 and max(map(abs, off)) <= 2; bad += not good; print("ok  " if good else "FAIL", name, off, flush=True)
+    good = len(off) > 1 and max(map(abs, off)) <= 1; bad += not good; print("ok  " if good else "FAIL", name, off, flush=True)
 def space(): zx.keys({0x7F: 1}); time.sleep(.25); zx.keys({})
 try:
     time.sleep(3); look("title", 17); space(); time.sleep(1.5); look("stage 1")

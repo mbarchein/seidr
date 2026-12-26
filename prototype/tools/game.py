@@ -33,9 +33,9 @@ CH = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .-,'!"; F = dict(A.FONT); F[" "] = [0
 def line(row, col, attr, s, big=0): return bytes([row | big << 7, col, attr]) + bytes(CH.index(c) for c in s) + b"\xff"
 RED, GRN, CYA, YEL, WHI, MAG = 66, 68, 69, 70, 71, 67
 def centred(r, c, s, g):
-    """A line in the middle, to 4 pixels: small letters are 4 wide, a space before them moves them; a row + 64 moves the big ones (line_end)."""
+    """A line in the middle, to a pixel: letters are 4 or 8 wide, and with an odd number of them the row + 64 moves the line half a letter (line_end)."""
     if g: return line(r | (len(s) & 1) << 6, 16 - (len(s) + 1) // 2, c, s + " " * (len(s) & 1), 1)
-    x = round((128.5 - 2 * len(s)) / 4); return line(r, x // 2, c, " " * (x & 1) + s)
+    x = (128 - 2 * len(s)) // 4; return line(r | (len(s) & 1) << 6, x // 2, c, " " * (x & 1) + s)
 def page(*lines): return b"".join(centred(*l) for l in lines) + b"\xff"
 FIXED = dict(x_title=page((17, WHI, "PRESS SPACE", 1), (20, CYA, "Q A O P  WALK     SPACE  FIRE     1 TO 6  POWERS", 0), (21, RED, "GATHER SOULS TO KEEP YOUR LIGHT ALIVE", 0)),
     x_end=page((3, YEL, "THE EMPEROR FALLS", 1), (7, WHI, "THE CROWN IS ASH. NO HEAD WILL EVER WEAR IT AGAIN.", 0), (9, WHI, "NORWAY WILL SAY THERE NEVER WAS A MAGE.", 0), (11, WHI, "BUT IN EVERY HEARTH THE FIRE NOW BURNS BLUE,", 0), (12, WHI, "AND THE SOULS YOU CARRIED HAVE GONE HOME.", 0), (16, MAG, "SEIDR", 1), (19, CYA, "THE END", 0)))

@@ -156,9 +156,13 @@ unpack_from: call page
 line_end: bit 6,b
         ret z
         push hl
+        ld e,2                          ; small letters move 2 pixels, big ones 4 in their two rows
+        bit 7,b
+        jr z,.one
+        ld e,4
         call .row
         inc b
-        call .row
+.one:   call .row
         pop hl
         ret
 .row:   push bc
@@ -173,14 +177,17 @@ line_end: bit 6,b
         and $E0
         ld l,a
         ld c,8
-.ln:    ld b,32
-        xor a
-.by:    rrd
+.ln:    ld d,e
+.px:    ld b,32
+        or a
+.by:    rr (hl)
         inc l
         djnz .by
         ld a,l
         sub 32
         ld l,a
+        dec d
+        jr nz,.px
         inc h
         dec c
         jr nz,.ln

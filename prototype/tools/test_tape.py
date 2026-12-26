@@ -11,6 +11,6 @@ try:
     for b in (0, 1, 3, 4, 6):
         want = open(D + f"bank{b}.bin", "rb").read(); got = zx.peek_bank(b, 0, len(want)); lo, hi = (s["FRONT"] - 0xC000, s["FRONT_END"] - 0xC000) if b == 4 else (0, 0); good = got[:lo] + got[hi:] == want[:lo] + want[hi:]; ok &= good; print("bank", b, "ok" if good else "WRONG")
     want = open(D + "bank7.bin", "rb").read(); good = zx.peek_bank(7, 0x1B00, len(want)) == want; ok &= good; print("bank 7", "ok" if good else "WRONG")
-    zx.keys({0x7F: 1}); time.sleep(.3); zx.keys({}); time.sleep(6); a = zx.peek_word(s["updates"]); time.sleep(1); n = zx.peek_word(s["updates"]) - a; ok &= n > 10; print("updates in a second of play:", n)
+    zx.keys({0x7F: 1}); time.sleep(.3); zx.keys({}); time.sleep(12); a = zx.peek_word(s["updates"]); time.sleep(1); n = zx.peek_word(s["updates"]) - a; ok &= n > 10; print("updates in a second of play:", n)
 finally: zx.close()
 print("PASS" if ok else "FAIL"); sys.exit(not ok)

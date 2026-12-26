@@ -110,18 +110,19 @@ f_stage: call f_clear
         ld a,(quick)
         or a
         ret nz
-        ld b,150
+        ld bc,400                       ; eight seconds, or until space is pressed anew
+        ld e,0
 .w:     halt
         call f_space
-        jr nc,.up
-        djnz .w
-        ret
-.up:    djnz .w2
-        ret
-.w2:    halt
-        call f_space
-        ret c
-        djnz .w2
+        jr c,.pr
+        ld e,1
+        jr .n
+.pr:    bit 0,e
+        ret nz
+.n:     dec bc
+        ld a,b
+        or c
+        jr nz,.w
         ret
 .thirteen: ld bc,13
         ldir

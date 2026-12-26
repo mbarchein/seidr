@@ -2415,8 +2415,8 @@ object: ld a,(ix+0)
         dec a
         ret
 ; a step of a trooper: a solid tile turns him, unless he came out of one
-stepw:  ld l,(ix+1)
-        ld h,(ix+2)
+stepw:  ld l,(ix+2)                     ; where it was, to be taken back as B, C
+        ld h,(ix+1)
         push hl
         call step
         pop hl

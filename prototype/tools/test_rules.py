@@ -1,4 +1,4 @@
-"""test_rules.py powers|tiles|guards: the rules of the engine, one group a run."""
+"""test_rules.py powers|tiles|guards|walls: the rules of the engine, one group a run."""
 import sys, time
 from zx import Spectrum, symbols
 N = "build/game/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna"); fails = 0; NS = s["NSHOT"]
@@ -71,6 +71,18 @@ def guards():
     while time.time() - t < 2:
         d = g("shots", 16 * NS); far = min([far] + [d[i + 2] for i in range(0, 16 * NS, 16) if d[i] == 6])
     zx.keys({}); check("a tree stops the fire", far > 160 - 56, far)
-try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards)[sys.argv[1]]()
+def walls():
+    """A trooper on each side of a wall that it cannot cross: it goes round or turns, it never jumps."""
+    quiet(); p("objs", [122, 160], 1); time.sleep(.3); a = under(); worst = 0; met = 0
+    for dx in range(-4, 5): zx.poke(a(dx, -3), [6])
+    for x, y in ((60, 60), (122, 70), (180, 60), (90, 90)):
+        p("life", 37); p("inv", 4); enemy(1, 1, x, y, 5); p("nspr", 1); last = None; t = time.time()
+        while time.time() - t < 5:
+            o = objs()[1]
+            if last and o[0] == 1 and last[2] < 206: worst = max(worst, abs(o[1] - last[1]), abs(o[2] - last[2]))
+            met += o[4] == 7; last = o; p("inv", 4)
+        p("nspr", 0)
+    check("they met the wall", met > 0, met); check("and never jumped", worst <= 12, worst)
+try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls)[sys.argv[1]]()
 finally: zx.close()
 print("PASS" if not fails else f"{fails} FAILED"); sys.exit(bool(fails))

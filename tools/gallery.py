@@ -58,7 +58,7 @@ def page(local):
             ("loading", "Loading screen", 1, "<div class='g w'>" + card("L-001", "Loading screen", "The logo grows from the roots of a dead tree. A legal Spectrum screen: 6,912 bytes.", "files/loading.png") + "</div>"), ("music", "Soundtrack", 3, f"<div class='g'>{songs}</div>"),
             ("sprites", "Sprites", 4, f"<div class='g w'>{s('sprites')}</div>"), ("grid", "Grid", 1, f"<div class='g w'>{s('grid')}</div>")]
     if local:
-        tabs.append(("try", "Play", "", "<div class='bar'><a class='btn' href='files/seidr.tap' download>Tape (.tap)</a></div><p class='meta'>Move: Q, A, O, P. Fire: Space. Powers: 1 to 6. The light fades: gather the souls of the fallen. Emulator: JSSpeccy 3 (GPL-3.0).</p><iframe id='emu' title='Emulator' data-src='play.html?f=files/game.sna'></iframe>"))
+        tabs.append(("try", "Play", "", "<div class='bar'><a class='btn' href='files/seidr.tap' download>Tape (.tap)</a></div><p class='meta'>Press the play button to start, with sound. Move: Q, A, O, P. Fire: Space. Powers: 1 to 6. The light fades: gather the souls of the fallen. Emulator: JSSpeccy 3 (GPL-3.0).</p><iframe id='emu' title='Emulator' data-src='play.html?f=files/game.sna'></iframe>"))
     tabs.append(("design", "Design document", "", "<iframe title='Design document' data-src='design.html'></iframe>"))
     nav = "".join(f"<a href='#{i}'>{n}{f'<span>{k}</span>' if k else ''}</a>" for i, n, k, _ in tabs)
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Seiðr: gallery</title>
@@ -69,5 +69,5 @@ open(os.path.join(G, "index.html"), "w").write(page(True)); open(os.path.join(G,
 open(os.path.join(G, "play.html"), "w").write("""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Try it</title><script src="emu/jsspeccy/jsspeccy.js"></script>
 <style>body{background:#111;margin:0;padding:.8em}</style></head><body><div id="j"></div><script>
 const f=(new URLSearchParams(location.search).get('f')||'').replace(/[^A-Za-z0-9._/-]/g,'');
-if(f)JSSpeccy(document.getElementById('j'),{machine:128,openUrl:f,zoom:Math.max(1,Math.min(3,Math.floor(Math.min(innerWidth/320,(innerHeight-60)/290)))),autoStart:true});
+if(f)JSSpeccy(document.getElementById('j'),{machine:128,openUrl:f,zoom:Math.max(1,Math.min(3,Math.floor(Math.min(innerWidth/320,(innerHeight-60)/290)))),autoStart:false});   // browsers keep the sound off unless a click starts it
 </script></body></html>""")

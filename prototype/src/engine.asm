@@ -44,8 +44,8 @@ T_HAMMER equ 16
 T_PUFF  equ 17
 T_MARKER equ 18
 T_SOUL  equ 19
-T_CLOUD equ 20
-T_DRAGON equ 21
+T_DRAGON equ 20
+T_FOG   equ 26                          ; two tiles
 K_STRAIGHT equ 0
 K_HOMING equ 1
 K_LOB   equ 2
@@ -594,98 +594,29 @@ powers: ld hl,flash
         pop bc
         djnz .fl
         ret
-.cloud: ld a,64
-        ld (cloudt),a
-        ld a,(objs+3)                   ; two tiles ahead of him
-        ld e,a
-        ld d,0
-        ld hl,dxt
-        add hl,de
+.cloud: ld hl,cloudt                    ; ten clouds: they come one by one, stir and go
         ld a,(hl)
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        ld b,a
-        ld hl,dyt
-        add hl,de
-        ld a,(hl)
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        ld c,a
-        ld a,(objs+1)
-        add a,6
-        add a,b
-        cp 226
-        jr c,$+4
-        ld a,226
-        cp 30
-        jr nc,$+4
-        ld a,30
-        ld (cloudx),a
-        ld a,(objs+2)
-        add a,8
-        add a,c
-        cp 32+WH-28
-        jr c,$+4
-        ld a,32+WH-28
-        cp 62
-        jr nc,$+4
-        ld a,62
-        ld (cloudy),a
-        ld hl,.puffs
-        ld b,3
-.cp:    push bc
-        ld a,(cloudx)
-        add a,(hl)
-        ld b,a
-        inc hl
-        ld a,(cloudy)
-        add a,(hl)
-        ld c,a
-        inc hl
-        push hl
-        ld a,T_CLOUD
-        call still
-        pop hl
-        pop bc
-        ld (iy+5),b
-        djnz .cp
+        or a
+        jr nz,.back
+        ld (hl),40
         ret
-.puffs: db -20,-18, 8,-12, -10,4
+.back:  ld hl,pcount+4                  ; not while the last ones are there
+        inc (hl)
+        ret
 
 .run:   ld hl,frozen
         ld a,(hl)
         or a
         jr z,$+3
         dec (hl)
-        ld hl,cloudt
-        ld a,(hl)
+        ld a,(cloudt)
         or a
         jr z,.nc
-        dec (hl)
-        ld a,(scr)
-        ld hl,cloudy
-        add a,(hl)
-        ld (hl),a
-        cp 32+WH
-        jr c,.ci
-        xor a
-        ld (cloudt),a
-        jr .nc
-.ci:    sub 28
-        ld (zone+2),a
-        ld a,(cloudx)
-        sub 28
-        ld (zone+1),a
-        ld ix,zone
-        ld a,$44
-        ld bc,$0707
-        call paint
-        ld a,(cloudt)
-        and 7
+        ld a,4
+        call page
+        call f_clouds
+        ld a,(tick)
+        and 3
         ld hl,poison
         call z,foes
 .nc:    ld ix,drake
@@ -800,40 +731,50 @@ slay:   ld a,(iy+0)
         jp kill
 .boss:  ld a,(bdam)
         jp bossdmg
-poison: ld a,(iy+0)
+poison: ld a,(iy+0)                     ; he loses strength while a cloud touches him
         cp T_BOSS
-        jr nz,.t
-        ld a,(cloudx)
-        sub (iy+1)
-        ld hl,b_w8
-        cp (hl)
+        jr z,.boss
+        ld bc,$0204
+        call .in
+        jr c,.hit
+        ld bc,$090D
+        call .in
         ret nc
-        ld a,(cloudy)
-        sub (iy+2)
-        add a,16
-        cp 80
-        ret nc
-        ld a,3
-        jp bossdmg
-.t:     ld a,(cloudx)
-        sub (iy+1)
-        add a,28
-        cp 68
-        ret nc
-        ld a,(cloudy)
-        sub (iy+2)
-        add a,28
-        cp 72
-        ret nc
-        dec (iy+11)
+.hit:   dec (iy+11)
         ret nz
         jr slay
+.boss:  ld c,8
+.br:    ld b,8
+.bc:    push bc
+        call .in
+        pop bc
+        ld a,3
+        jp c,bossdmg
+        ld a,b
+        add a,16
+        ld b,a
+        cp 56
+        jr c,.bc
+        ld a,c
+        add a,16
+        ld c,a
+        cp 56
+        jr c,.br
+        ret
+.in:    ld a,(iy+1)                     ; carry if there is a cloud at (B, C) from him
+        add a,b
+        ld b,a
+        ld a,(iy+2)
+        add a,c
+        ld c,a
+        call tile_at
+        ld a,(hl)
+        cp T_FOG
+        ccf
+        ret
 pkey:   db 0
 bdam:   db 0
 axis:   db 0
-cloudx: db 0
-cloudy: db 0
-zone:   db 0,0,0
 
 ; one attack of the enemy IX, by type
 attack: ld a,(ix+0)
@@ -1125,7 +1066,6 @@ shotdef: db K_BOLT,8,16,0,$46             ; short range, as in Commando
         db K_FX,1,8,0,$46               ; burst
         db K_FX,1,32,0,$42              ; where the boulder will fall
         db K_SOUL,1,90,0,$47            ; soul
-        db K_FX,1,64,0,$44              ; poison
 
 ; --- the boss: scripts of patterns, pairs pattern and shot --------------------------------
 P_FAN3  equ 1

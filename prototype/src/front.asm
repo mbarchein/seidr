@@ -504,6 +504,94 @@ f_special: cp SPIKES
 .nf:    ld b,a
         jp aimed_bc
 
+; a step of the poison: CLOUDT 39 to 30 bring a cloud, 9 to 0 take it away. One tile at a
+; time, when both screens have the last one
+f_clouds: ld a,(tleft)
+        or a
+        ret nz
+        ld hl,cloudt
+        dec (hl)
+        ld a,(hl)
+        cp 30
+        jr nc,.new
+        cp 10
+        jr c,.off
+.m:     sub 10
+        cp 10
+        jr nc,.m
+        call .entry
+        ret z
+        ex de,hl
+        ld a,(hl)
+        xor 1
+        jp set_tile
+.off:   call .entry
+        ret z
+        ld a,(hl)                       ; the ground that was there
+        ex de,hl
+        jp set_tile
+.entry: ld e,a                          ; DE = place in the map of cloud A, Z if none; HL its tile
+        add a,a
+        add a,e
+        ld e,a
+        ld d,0
+        ld hl,fogs
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or a
+        ret
+.new:   cpl
+        add a,40
+        call .entry
+        dec hl
+        ld (hl),0
+        ld b,40
+.try:   call rnd                        ; free ground anywhere in the window
+        cp 11*16
+        jr nc,.nx
+        ld e,a
+        push hl
+        ld hl,(cam)
+        ld a,l
+        and $F0
+        ld l,a
+        ld d,0
+        add hl,de
+        ld a,h
+        and 7
+        ld h,a
+        ld de,map
+        add hl,de
+        ex de,hl
+        ld a,(de)
+        ld c,a
+        add a,64
+        ld l,a
+        ld h,high tilecol
+        ld a,(hl)
+        pop hl
+        or a
+        jr nz,.nx
+        ld a,c
+        cp T_FOG
+        jr nc,.nx
+        inc hl
+        ld (hl),c
+        dec hl
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        ex de,hl
+        ld a,T_FOG
+        jp set_tile
+.nx:    djnz .try
+        ret
+fogs:   ds 3*10
+
 ; tile A at HL in the map, on the ring and in the colours
 set_tile: ld (hl),a
         ld c,a

@@ -163,14 +163,11 @@ def dragon(f):
     for row in p.c:
         for x in range(24): row[47 - x] = row[x]
     return p.rows()
-def cloud(f):
-    p = Pic(12, 16)
-    for k, (x, y, rr) in enumerate(((3.5, 5, 3.4), (8, 4.5, 3.4), (5.5, 9, 4.4), (8.5, 11, 3), (3, 11.5, 2.8))):
-        a = f * 2.1 + k; p.ell(x + math.cos(a) * .9, y + math.sin(a) * .9, rr, rr)
-    for y in range(16):
-        for x in range(12):
-            if p.c[y][x] == "#" and ((x * 3 + y * 5 + f * 4) % 7 < 2 or (x + y + f) % 4 == 0): p.c[y][x] = "o"
-    return p.rows()
+def fog(f):
+    """A tile of the poison cloud: smoke, a broken edge and half of the points inside."""
+    puffs = [(x + math.cos(f * math.pi + k * 1.7) * .6, y + math.sin(f * math.pi + k * 1.7) * .6, r) for k, (x, y, r) in enumerate(((3.8, 6, 3.2), (8.6, 4.4, 3.4), (12.2, 7.2, 3), (3.8, 9, 2.7), (8.6, 8.6, 3.6)))]
+    deep = lambda x, y: min(math.hypot(x - a, y - b) - r for a, b, r in puffs)
+    return [[bool((x + 2 * y + f) % 5 if -1 < deep(x, y) <= 0 else deep(x, y) <= -1 and (x + y + f) % 2 == 0) for x in range(16)] for y in range(16)]
 
 def bolt(view, f):
     p = Pic(8, 8); dx, dy = V[view]; c = 3.5
@@ -232,12 +229,12 @@ SHOTS = ["arrow", "spear", "axe", "orb", "boulder", "flame", "venom", "star", "h
 SPRITES = {k: eight(lambda v, f, k=k: human(k, v, f)) for k in ("wizard", "infantry", "archer", "mage")}
 SPRITES["horse"] = eight(horse); SPRITES["catapult"] = eight(catapult); SPRITES["bolt"] = eight(bolt)
 SPRITES.update({k: shot(k) for k in SHOTS})
-SPRITES["cloud"] = [[cloud(f) for f in range(3)]] * 8; SPRITES["dragon"] = [[dragon(f) for f in range(3)]] * 8
+SPRITES["dragon"] = [[dragon(f) for f in range(3)]] * 8
 _v = [T(row) for row in ["     ##   # | #  #### ###| # ###### # | ###oooo### |  ##o##o### |  ###oo## # |   ###### # |    #oo#  # |    ####    |   #oooo#   |   ######   |   ######   |   ##o###   |  ###o####  |  ########  |   ##  ##   ",
     "############| #   ##   # | #  ####  # | # ###### # | ###oooo### |  ##o##o##  |   ##oo##   |   ######   |    #oo#    |   ######   |   #oooo#   |   ######   |   ##o###   |  ###o####  |  ########  |   ##  ##   "]]
 POSES = [_v[0], _v[1], [r[::-1] for r in _v[0]]]                     # the wizard's triumph: staff on high, over his head, in the other hand
-ORDER = ["wizard", "infantry", "archer", "mage", "horse", "catapult", "bolt", "boss"] + SHOTS + ["cloud", "dragon"]
-BANK = dict(wizard=0, infantry=0, archer=1, mage=1, horse=3, catapult=4, bolt=7, boss=6, dragon=6, cloud=7,
+ORDER = ["wizard", "infantry", "archer", "mage", "horse", "catapult", "bolt", "boss"] + SHOTS + ["dragon"]
+BANK = dict(wizard=0, infantry=0, archer=1, mage=1, horse=3, catapult=4, bolt=7, boss=6, dragon=6,
             axe=0, orb=0, venom=1, star=1, arrow=3, spear=3, boulder=7, flame=7, hammer=7, puff=7, marker=7, soul=7)
 BASE = {7: 0x1B00}                                               # above the second screen
 BOSSES = ["garmr", "starkadr", "julebukk", "gullveig", "jormungandr", "volundr", "baldr", "emperor"]
@@ -301,7 +298,7 @@ HORN = picture("|             ##|            # #|           #  #|          ## ##
 APPLE = picture("||        ##|       ## ##|       # ####|   ### ####|  ####.#####| ## ########| #  #########| # ##########| ############| ############|  ##########|   ########|    ### ##")
 # name, picture, colour, dim colour, properties; after the thirteen tiles of scenery.py
 EXTRA = [("parapet", PARAPET, WHI, CYA, SOLID), ("stakes", STAKES, YEL, GRN, SOLID), ("spikes", SPIKES, RED, MAG, SPECIAL), ("plate", PLATE, CYA, BLU, SPECIAL), ("snare", SNARE, WHI, CYA, SPECIAL),
-         ("horn", HORN, YEL, 64 | YEL, SPECIAL), ("apple", APPLE, RED, 64 | RED, SPECIAL)] + [(k, runestone(k), PCOL[k], 64 | PCOL[k], SPECIAL) for k in PICON]
+         ("horn", HORN, YEL, 64 | YEL, SPECIAL), ("apple", APPLE, RED, 64 | RED, SPECIAL)] + [(k, runestone(k), PCOL[k], 64 | PCOL[k], SPECIAL) for k in PICON] + [(f"fog{f}", fog(f), YEL, 64 | YEL, 0) for f in (0, 1)]
 TID = {e[0]: 13 + i for i, e in enumerate(EXTRA)}
 def base(out, cols, rows, scene):
     argv = sys.argv; sys.argv = ["scenery.py", out, str(cols), str(rows), scene, "none", "0"]

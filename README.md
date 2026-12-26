@@ -3,6 +3,9 @@
 A new game for the ZX Spectrum 128K, inspired by *Commando*: a renegade wizard
 flees the emperor of Vargmark through eight stages of vertical scroll.
 
+Play it at https://mbarchein.itch.io/seidr, or watch the
+[trailer](https://www.youtube.com/watch?v=Thgc_ZCcoZ8).
+
 The eight stages can be played from the title to the end, each with its own map,
 enemies and boss. `tools/design.py` writes the design document.
 

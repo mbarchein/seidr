@@ -38,7 +38,7 @@ POLE = mir("    ####|   #    |   # ## |   # ## |   #   #|    #   |    # # |     
 PEW = P("|################|#              #|################| #            #| #            #|||################|#              #|################| #            #| #            #")
 GLASS = tile(lambda x, y: x in (0, 15) or y in (0, 15) or (math.hypot(x - 7.5, y - 7.5) < 6.6 and (x + y) % 5 == 0) or 5.8 < math.hypot(x - 7.5, y - 7.5) < 6.8 or x in (7, 8) and 2 < y < 13)
 SHINGLE = tile(lambda x, y: math.hypot((x + (4 if (y // 5) % 2 else 0)) % 8 - 3.5, y % 5) > 4.2 or y % 5 == 4 and x % 2 == 0)
-CROSS = mir("      ##|      # |      # |      # |  ##### | #      | #      |  ##### |      # |      # |      # |      # |      # |     ## |    #   |   #####")
+MJOLNIR = mir("      ##|     #  |     #  |      ##|      ##|      # |      ##|      # | #######|##      |# ## ###|#  ## # |# ##  ##|##    # | ###### |      ##")  # the hammer of Thor on the graves
 WATER = tile(lambda x, y: (y % 8 == 2 and (x + y) % 16 < 5) or (y % 8 == 3 and 5 <= (x + y - 1) % 16 < 8))
 ICE = tile(lambda x, y: (x + 2 * y) % 32 == 3 or (x - y) % 16 == 9 and y > 7)
 FLOE = tile(lambda x, y: y == 0 and x % 3 != 0 or y == 15 and x % 3 == 1 or (x + y) % 16 == 5 and y < 8)
@@ -150,7 +150,7 @@ STAGES = [
   village, [1, 1, 2, 4, 1, 2, 1, 4], (1, 2, 2), 3, 17, 17, -1, 440, 2),
  ("THE COVEN WOODS", "JULEBUKK", t((BLANK, GRN, 0), (TUFT, GRN, 0), (S.FIR, GRN, ST), (MENHIR, CYA, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (BRICK, MAG, ST), (DUST, GRN, 0), (WATER, BLU, S1), (S.RUNE, CYA, ST), (POLE, WHI, S1), (BONES, WHI, 0), (MUSH, MAG, 0)),
   woods, [3, 1, 2, 1, 3, 1, 2, 3], (3, 2, 1), 3, 16, 12, 0, 410, 3),
- ("THE STAVE CHURCH", "GULLVEIG", t((BLANK, GRN, 0), (TUFT, GRN, 0), (GLASS, CYA, ST), (PILLAR, YEL, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (HOUSE, RED, ST), (SLAB, MAG, 0), (WATER, BLU, S1), (SHINGLE, RED, ST), (S.CANDLE, YEL, S1), (PEW, YEL, S1), (CROSS, WHI, S1)),
+ ("THE STAVE CHURCH", "GULLVEIG", t((BLANK, GRN, 0), (TUFT, GRN, 0), (GLASS, CYA, ST), (PILLAR, YEL, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (HOUSE, RED, ST), (SLAB, MAG, 0), (WATER, BLU, S1), (SHINGLE, RED, ST), (S.CANDLE, YEL, S1), (PEW, YEL, S1), (MJOLNIR, WHI, S1)),
   church, [3, 2, 1, 2, 3, 1, 2, 3], (2, 3, 3), 4, 15, 8, 0, 440, 4),
  ("THE FROZEN FJORD", "JORMUNGANDR", t((BLANK, CYA, 0), (DUST, CYA, 0), (SPIRE, CYA, ST), (BARREL, YEL, S1), (CIRCLE, BLU, 0), (BONES, WHI, 0), (BRICK, CYA, ST), (ICE, CYA, 0), (WATER, BLU, S1), (SHIP, YEL, S1), (S.CANDLE, YEL, S1), (FLOE, WHI, 0), (CRACK, CYA, 0)),
   fjord, [4, 1, 2, 4, 1, 4, 2, 1], (2, 1, 3), 4, 14, 5, 1, 440, 5),

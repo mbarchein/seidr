@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="640" viewBox="0 0 256 80" shape-rendering="crispEdges">
+<rect width="256" height="80" fill="#000"/>
+<circle cx="172" cy="30" r="29" fill="#f00"/>
+<g transform="translate(0,3)">
+<!-- the emperor: crown of five points, shoulders of fur, one arm up, a spear -->
+<path d="M160 5 L163.500 10 L166 3 L169.500 9 L172 1.500 L174.500 9 L178 3 L180.500 10 L184 5 L182.500 17 L161.500 17z" fill="#000"/>
+<path d="M163 16 h18 v7 q-1 6 -5 8 l-4 5 -4 -5 q-4 -2 -5 -8z" fill="#000"/>
+<path d="M166 20h4v2h-4zM174 20h4v2h-4z" fill="#f00"/>
+<path d="M152 60 L154 40 L148 36 L136 27 L139 21 L152 29 L160 28 L164 26 L180 26 L186 29 L193 33 L197 44 L199 60z" fill="#000"/>
+<path d="M192.500 60 V8 L194 3 L195.500 8 V60z" fill="#000"/>
+</g>
+<!-- his claw and the soul it holds -->
+<path d="M120 1 q-2 4 2 8 q5 5 4 11 q-1 6 -7 6 q-7 0 -8 -7 q0 -5 4 -9 q4 -4 5 -9z" fill="#0ff"/>
+<path d="M114.500 15h3v4h-3zM120 15h3v4h-3zM117 21.500h4v2.500h-4z" fill="#000"/>
+<path d="M110 18 Q107 25 112 29 L117 31 L127 31.500 L127 28 Q129 23 126 18 Q126.500 24 123.500 27 L121 28 Q120 25 118.500 25 Q117.500 27 116.500 28 Q111 25 110 18z" fill="#0ff" stroke="#000" stroke-width="1.200"/>
+<path d="M129 28 L137 26.500 L150 34 M129 33 L138 34.500 L149 42" stroke="#f00" stroke-width="1.200" fill="none"/>
+<!-- the wizard on his back: hood, robe, raised knee, boots -->
+<g fill="#fff">
+<path d="M24 71 Q34 62 48 61 Q56 49 72 49 Q88 49 94 60 L96 72 L74 76 Q58 74 48 69 Q36 67 24 71z"/>
+<path d="M92 62 Q100 50 116 50 Q132 49 142 54 L160 41 Q168 38 174 44 L186 62 L198 64 L198 74 L98 76z"/>
+<path d="M190 63 L204 62 L208 52 Q214 49 216 54 L218 70 Q216 74 210 74 L192 74z"/>
+</g>
+<!-- inside of the hood, face to the sky -->
+<path d="M58 62 Q62 54 74 54 Q86 54 90 64 L88 72 L72 73 Q60 71 58 62z" fill="#000"/>
+<path d="M63 63 Q66 58 71 58 L74 53.500 L77.500 59 Q84 60 86 66 L84 71 L72 71 Q64 69 63 63z" fill="#fff"/>
+<g stroke="#000" stroke-width="1.200" fill="none"><path d="M66 61 l4 4 M70 61 l-4 4"/><path d="M78 66 h4"/></g>
+<!-- beard over the chest -->
+<path d="M80 63 Q90 55 104 56 L112 53 L108 58 L118 58 L110 62 L117 65 L106 66 L110 71 L98 69 Q88 74 82 70z" fill="#fff" stroke="#000" stroke-width="1.600"/>
+<g stroke="#000" stroke-width="1" fill="none"><path d="M86 65 Q94 59 105 59.500"/><path d="M88 68 Q96 64 107 63"/></g>
+<!-- folds and shadows of the robe -->
+<g fill="#000"><path d="M126 52 L131 52 L128 64 L132 75 L122 75 L125 64z"/><path d="M144 55 L148 52 L146 64 L154 75 L142 75z"/><path d="M166 46 L170 45 L176 60 L188 68 L190 74 L176 74 L170 62z"/><path d="M157 48 L160 46 L162 60 L168 74 L160 74z"/>
+<path d="M203 64 L207 64 L207 72 L203 72z"/><path d="M40 64 L52 65 L62 73 L56 72 L46 68z"/><path d="M58 53 L62 56 L56 64 L53 62z"/></g>
+<!-- arm along the ground, open hand -->
+<path d="M100 67 Q112 64 120 68 L142 71 L150 69 L158 67 L158 69.500 L153 71.500 L163 71 L163 73.500 L154 74 L162 76 L161 78 L150 77.500 L140 78 L112 77 Q100 76 100 67z" fill="#fff" stroke="#000" stroke-width="1.800"/>
+<path d="M136 71 L134 78 M108 70 L118 74" stroke="#000" stroke-width="1.500"/>
+<!-- broken staff -->
+<path d="M176 76 L212 76 L215 74.500 L214 78 L176 78.500z M221 76 L226 71 L241 60 L242.500 62 L228 73.500z" fill="#fff"/>
+<circle cx="245" cy="56" r="5" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M245 48 q4-4 0-8 q-4-4 0-9" fill="none" stroke="#fff" stroke-width="1.400"/>
+<g fill="#fff"><path d="M4 78h16v1h-16zM26 76h10v1h-10zM44 78.500h22v1h-22zM224 78h28v1h-28z"/></g>
+</svg>

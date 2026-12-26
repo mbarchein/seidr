@@ -23,6 +23,6 @@ try:
     low = min(range(len(seen)), key=lambda i: sum(seen[i])); fill = seen[low:]                      # before it, the page that was there
     up = all(b[0] >= a[0] and b[1] >= a[1] for a, b in zip(fill, fill[1:])); good = up and sum(fill[0]) < 30 and min(fill[-1]) >= 37 and len(set(fill)) > 8; bad += not good; print("ok  " if good else "FAIL", "the bars fill", fill[0], fill[-1], len(set(fill))); space(); time.sleep(2.5)
     for k in range(1, 8): go(k, 3); look(f"stage {k + 1}"); space(); time.sleep(2.5)
-    go(7, 1, 3); look("the end"); space(); time.sleep(3); space(); time.sleep(2); space(); time.sleep(3); go(0, 2, 3); look("defeat")
+    go(7, 1, 3); look("the end"); space(); time.sleep(3); space(); time.sleep(2); space(); time.sleep(3); go(0, 2, 3); look("defeat", 11)
 finally: zx.close()
 print("PASS" if not bad else "FAIL"); sys.exit(bool(bad))

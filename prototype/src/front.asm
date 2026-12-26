@@ -7,34 +7,8 @@ f_title: call f_clear
         call f_tune
         call play
         ld a,16                         ; the logo, and the texts
-        call blob
-        ld hl,ring
-        ld de,$4000                     ; it comes by columns
-.col:   push de
         ld b,128
-.row:   ld a,(hl)
-        ld (de),a
-        inc hl
-        inc d
-        ld a,d
-        and 7
-        jr nz,.nx
-        ld a,e
-        add a,32
-        ld e,a
-        jr c,.nx
-        ld a,d
-        sub 8
-        ld d,a
-.nx:    djnz .row
-        pop de
-        inc e
-        bit 5,e
-        jr z,.col
-        ld de,$5800
-        ld bc,512
-        ldir
-        ld hl,x_title
+        call f_image
         call page_text
 f_key:  ld hl,seed                      ; until space is pressed anew
         inc (hl)
@@ -61,18 +35,58 @@ f_tune: push af
         call blob_at
         pop hl
         ret
-f_over: ld hl,x_over
-        jr f_end.show
-f_end:  ld hl,x_end                     ; the music of the crown goes on
-.show:  push hl
-        call f_clear
+f_over: call f_clear
+        ld a,28                         ; the wizard on the ground, and the text
+        ld b,80
+        call f_image
+        jr f_end.text
+f_end:  call f_clear                    ; the music of the crown goes on
         ld a,16
         call blob
-        pop hl
-        call page_text
+        ld hl,x_end
+.text:  call page_text
         ld b,60
         call f_wait
         jr f_key
+; the packed picture A, B lines, at the top of the screen: by columns, then its colours; HL what follows
+f_image: push bc
+        call blob
+        pop bc
+        ld hl,ring
+        ld de,$4000
+.col:   push bc
+        push de
+.row:   ld a,(hl)
+        ld (de),a
+        inc hl
+        inc d
+        ld a,d
+        and 7
+        jr nz,.nx
+        ld a,e
+        add a,32
+        ld e,a
+        jr c,.nx
+        ld a,d
+        sub 8
+        ld d,a
+.nx:    djnz .row
+        pop de
+        pop bc
+        inc e
+        bit 5,e
+        jr z,.col
+        push hl
+        ld l,b
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld b,h
+        ld c,l
+        pop hl
+        ld de,$5800
+        ldir
+        ret
 f_wait: halt
         djnz f_wait
         ret

@@ -3,7 +3,7 @@ import math, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import art as A, bosses as BS, music as M, stages as ST
 out = sys.argv[1]; put = lambda n, d: open(f"{out}/{n}", "wb").write(d); txt = lambda n, s: open(f"{out}/{n}", "w").write(s)
-FRONT_ROOM = 3420
+FRONT_ROOM = 3450
 # --- graphics ready to draw, by bank; the boss of each stage is made in bank 6 as it begins
 old = A.base(out, 32, 22, "crowd"); S = A.SPRITES
 S["catapult"] = [[d[0], d[1], d[1]] for d in S["catapult"]]; S["boss"] = None
@@ -11,7 +11,7 @@ banks = {b: bytearray() for b in (0, 1, 3, 4, 6, 7)}; ftab, types = [], []; bank
 for name in A.ORDER:
     if name == "boss": ftab.append("ftab_boss: ds 48"); types.append("type_boss: ds 16"); continue
     fr = S[name]; w, h = len(fr[0][0][0]), len(fr[0][0]); seen = {}; ptr = []; b = A.BANK[name]
-    shifts = {"dragon": (0,), "catapult": (0, 4)}.get(name, (0, 2, 4, 6))              # one never moves sideways, the other so slowly that it does not show
+    shifts = {"dragon": (0,), **dict.fromkeys(("catapult", "puff", "marker", "hammer"), (0, 4))}.get(name, (0, 2, 4, 6))          # one never moves sideways, in the others it does not show
     widths = [(w + 2 + s + 7) // 8 for s in shifts]; offs = [sum(widths[:i]) * h * 2 for i in range(len(shifts))]
     for d in range(8):
         for f in range(3):
@@ -38,7 +38,6 @@ def centred(r, c, s, g):
     x = round((128.5 - 2 * len(s)) / 4); return line(r, x // 2, c, " " * (x & 1) + s)
 def page(*lines): return b"".join(centred(*l) for l in lines) + b"\xff"
 FIXED = dict(x_title=page((17, WHI, "PRESS SPACE", 1), (20, CYA, "Q A O P  WALK     SPACE  FIRE     1 TO 6  POWERS", 0), (21, RED, "GATHER SOULS TO KEEP YOUR LIGHT ALIVE", 0)),
-    x_over=page((8, RED, "THE LIGHT IS GONE", 1), (12, CYA, "THE EMPEROR HAS YOUR NAME", 0)),
     x_end=page((3, YEL, "THE EMPEROR FALLS", 1), (7, WHI, "THE CROWN IS ASH. NO HEAD WILL EVER WEAR IT AGAIN.", 0), (9, WHI, "NORWAY WILL SAY THERE NEVER WAS A MAGE.", 0), (11, WHI, "BUT IN EVERY HEARTH THE FIRE NOW BURNS BLUE,", 0), (12, WHI, "AND THE SOULS YOU CARRIED HAVE GONE HOME.", 0), (16, MAG, "SEIDR", 1), (19, CYA, "THE END", 0)))
 LORE = ["THEY CHAINED YOU FOR READING WHAT ODIN FORGOT.", "THEY BURN THEIR OWN SO THAT NOBODY HIDES YOU.", "YOUR SISTERS SOLD YOUR TRAIL FOR ONE MORE WINTER.", "THE BELLS RING ALONE WHEN YOU COME NEAR.",
         "UNDER THE ICE SOMETHING TURNS IN ITS SLEEP.", "EVERY ENGINE OF THE NORTH IS AIMED AT ONE MAN.", "A CHILD WAITS IN THE LIGHT. IT DOES NOT BLINK.", "THE THRONE IS AT THE END OF THE CARPET."]
@@ -57,6 +56,8 @@ for k, (name, boss, _, _, mix, _, roam, light, wait, hard, dmg, _) in enumerate(
     raw[f"stage{k}"] = m + posts + bytes(mix) + bytes([roam, light, wait, hard & 255]) + word(dmg) + bytes([(w + 15) // 8, A.BOSSCOL[k], 200 if w == 48 else 184]) + ST.colours(k) + texts(k) + ST.tiles(k)
     raw[f"boss{k}"] = b"".join(cols(bytes(A.pack(p, 0, W)), 2 * W) for p in fr); assert len(raw[f"boss{k}"]) == 288 * W
 subprocess.run([sys.executable, "tools/loading.py", out + "/loading.scr"], check=True); scr = open(out + "/loading.scr", "rb").read(); raw["logo"] = cols(b"".join(scr[a:a + 32] for y in range(128) for a in [(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2]), 32) + scr[6144:6656] + b"".join(FIXED.values())
+fallen = open("tools/fallen.bin", "rb").read()                                       # the defeat: picture, colours, text
+raw["fallen"] = cols(fallen[:2560], 32) + fallen[2560:] + page((12, RED, "THE LIGHT IS GONE", 1), (17, CYA, "THE EMPEROR HOLDS YOUR SOUL", 0))
 for k in range(11): raw[f"tune{k}"] = M.packed_tune(k)
 def pack(n):
     put(n, raw[n]); subprocess.run(["zx0", "-f"] + (["-q"] if "--quick" in sys.argv else []) + [f"{out}/{n}", f"{out}/{n}.zx0"], check=True, stdout=subprocess.DEVNULL); return open(f"{out}/{n}.zx0", "rb").read()
@@ -66,7 +67,7 @@ for n in sorted(packed, key=lambda n: -len(packed[n])):                         
     room = {b: 16384 - A.BASE.get(b, 0) - len(d) - len(packed[n]) for b, d in banks.items()}; b = min((b for b in room if room[b] >= 0), key=room.get, default=None); assert b is not None, (n, len(packed[n]), room)
     at[n] = b, 0xC000 + A.BASE.get(b, 0) + len(banks[b]); banks[b] += packed[n]
 for b, d in banks.items(): put(f"bank{b}.bin", bytes(d))
-txt("blobs.inc", f"blobs:\n" + "".join(f" db {at[n][0]}\n dw {at[n][1]}\n" for n in [f"stage{k}" for k in range(8)] + [f"boss{k}" for k in range(8)] + ["logo"] + [f"tune{k}" for k in range(11)])); pos = 4608; W = lambda L: ",".join(map(str, L)); L = [f"FRONT equ {front}\nFRONT_END equ {front + FRONT_ROOM}\n"]
+txt("blobs.inc", f"blobs:\n" + "".join(f" db {at[n][0]}\n dw {at[n][1]}\n" for n in [f"stage{k}" for k in range(8)] + [f"boss{k}" for k in range(8)] + ["logo"] + [f"tune{k}" for k in range(11)] + ["fallen"])); pos = 4608; W = lambda L: ",".join(map(str, L)); L = [f"FRONT equ {front}\nFRONT_END equ {front + FRONT_ROOM}\n"]
 for n, d in FIXED.items(): L.append(f"{n} equ ring+{pos}\n"); pos += len(d)
 assert pos <= 5632; txt("front.inc", "".join(L)); txt("texts.inc", "font: db " + ",".join(str(v << 1) for c in CH for v in F[c]) + f"\nwalk4: dw {W(walk4)}\npose: dw {W(pose)}\nfall equ {fall}\n")
 print("packed", sum(map(len, packed.values())), "free by bank", {b: 16384 - A.BASE.get(b, 0) - len(d) for b, d in banks.items()})

@@ -46,7 +46,7 @@ def grain(p, prof):
                 o = math.sin(i * .16 + k) * prof[i] * f; x, y = round(p[i][0] - dy / m * o), round(p[i][1] + dx / m * o)
                 if 0 <= x < W and 0 <= y < H: bm[y][x] = 0
 
-CX, CY, R = 127.5, 91, 35                                        # the moon, in the middle; the title of the game shows the first 128 lines
+CX, CY, R, RING = 127.5, 87.5, 33, 46                            # the moon, on the grid of colours so that no cell has both moon and ring; the title of the game shows the first 128 lines
 def poly(g, pts, v=1):
     for y in range(H):
         xs = sorted((x1 + (y + .5 - y1) * (x2 - x1) / (y2 - y1)) for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]) if (y1 <= y + .5) != (y2 <= y + .5))
@@ -74,14 +74,14 @@ def scene():
 def braid():
     """Three roots plaited round the moon, thorns outwards."""
     n = 900; k = 11
-    at = lambda s, i: (2 * math.pi * i / n, R + 7.5 + 3.6 * math.sin(k * 2 * math.pi * i / n + s * 2 * math.pi / 3))
-    for a, b in ((R + .5, R + 14),):
+    at = lambda s, i: (2 * math.pi * i / n, RING + 3.6 * math.sin(k * 2 * math.pi * i / n + s * 2 * math.pi / 3))
+    for a, b in ((R, RING + 6),):
         for y in range(H):
             for x in range(W):
                 if a <= math.hypot(x - CX, y - CY) < b: bm[y][x] = 0
     for i in range(0, n, 25):
         a = 2 * math.pi * i / n
-        if i % 50: root(CX + (R + 11) * math.cos(a), CY + (R + 11) * math.sin(a), a + .5, 2, 6, .05, 0, 0)
+        if i % 50: root(CX + (RING + 3.5) * math.cos(a), CY + (RING + 3.5) * math.sin(a), a + .5, 2, 6, .05, 0, 0)
     for part in range(3 * k * 2):                                # over and under: a piece of each strand at a time
         s = part % 3; lo, hi = part * n // (6 * k), (part + 3) * n // (6 * k)
         for w, v in ((2.6, 0), (1.35, 1)):
@@ -114,7 +114,7 @@ LETTERS = dict(                                                  # strokes round
     R=[([(-17, -36), (-19, -19), (-16, -2), (-19, 18), (-16, 37)], 12, .5, .3), ([(-20, -30), (-6, -35), (6, -29), (7, -15), (-2, -5), (-17, -2)], 11, .7, .5), ([(-10, -4), (-1, 10), (8, 24), (21, 33)], 11, .7, .05)])
 def logo():
     done = []
-    for n, x, y, z, turn in (("S", 29, 95, .95, -.16), ("E", 69, 43, .9, -.2), ("I", 127.5, 25, .54, 0), ("D", 186, 43, .9, .2), ("R", 228, 95, .95, .16)):
+    for n, x, y, z, turn in (("S", 29, 95, .95, -.16), ("E", 65, 43, .9, -.2), ("I", 127.5, 24, .5, 0), ("D", 190, 43, .9, .2), ("R", 228, 95, .95, .16)):
         c, s = math.cos(turn) * z, math.sin(turn) * z
         for pts, w, *k in LETTERS[n]: done.append(stroke([(x + a * c - b * s, y + a * s + b * c) for a, b in pts], w * z, *k))
     for d in done: ink(*d)
@@ -127,13 +127,14 @@ def logo():
 
 def main():
     ornament(); scene(); braid(); logo()
-    at = [[71] * 32 for _ in range(24)]
+    at = [[71] * 32 for _ in range(24)]; moon = [[math.hypot(x - CX, y - CY) < R for x in range(W)] for y in range(H)]; red = {(y // 8, x // 8) for y in range(H) for x in range(W) if moon[y][x]}
+    shared = sum(bm[y][x] and not moon[y][x] and (y // 8, x // 8) in red for y in range(H) for x in range(W)); assert shared == 0, f"{shared} white pixels in red cells"
     for y in range(24):
         for x in range(32):
             d = math.hypot(x * 8 + 4 - CX, y * 8 + 4 - CY)
-            if d < R + 1: at[y][x] = 66
+            if (y, x) in red: at[y][x] = 66
             elif y >= 16 and d > 84: at[y][x] = 1 if d > 99 and y > 17 else 5             # the roots sink into the cold
-            elif y >= 16 and d > 66 or y < 1: at[y][x] = 7
+            elif y >= 16 and d > 66: at[y][x] = 7
     scr = bytearray(6912)
     for y in range(192):
         for c in range(32): scr[((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | c] = sum(bm[y][c * 8 + b] << (7 - b) for b in range(8))

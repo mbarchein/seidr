@@ -1,4 +1,4 @@
-"""capture.py stage|boss K, or capture.py power NAME...: animations of the game, build/game/v_*.png."""
+"""capture.py stage|boss K, capture.py win K, or capture.py power NAME...: animations of the game, build/game/v_*.png."""
 import sys, time
 from zx import Spectrum, symbols, save_apng
 D = "build/game/"; what = sys.argv[1]; s = symbols(D + "engine.sym"); zx = Spectrum(D + "engine.sna", 10700); p = lambda n, *v: zx.poke(s[n], list(v))
@@ -20,6 +20,8 @@ try:
     time.sleep(1.2)
     if what == "stage": k = int(sys.argv[2]); begin(k, 1700); record(f"stage{k + 1}", 90, walk)
     elif what == "boss": k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(.6); record(f"boss{k + 1}", 80, duel)
+    elif what == "win":
+        k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(1.2); p("life", 37); p("bosshp", 1); p("pcount", 1, 9, 1, 1, 1, 1); p("cast", 2); record(f"win{k + 1}", 100)
     else:
         for name in sys.argv[2:]: begin(2, 1500); p("pcount", *[9] * 6); time.sleep(1); p("cast", ("fire", "death", "dragon", "frost", "poison", "double").index(name) + 1); record(name, 32, walk if name == "double" else lambda i: 0)
 finally: zx.close()

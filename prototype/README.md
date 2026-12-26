@@ -10,10 +10,10 @@ Everything runs in the `reliquia-dev` image (sjasmplus, ZEsarUX, ZX0, Python):
 Tests, against the emulator (independent of each other, they can run at once):
 
     python3 tools/test_rules.py powers|tiles|guards
-    python3 tools/test_flow.py start|deaths|stages
+    python3 tools/test_flow.py start|deaths|souls|stages [FIRST LAST]
     python3 tools/test_attacks.py [ENEMY or BOSS...]
-    python3 tools/test_memory.py STAGE   # 0 to 7
-    python3 tools/test_music.py stage|boss|title [fire]
+    python3 tools/test_memory.py STAGE [SECONDS] [arena]   # 0 to 7
+    python3 tools/test_music.py title|stageK|bossK|winK [fire]   # K 0 to 7
     python3 tools/test_keys.py
     python3 tools/test_tape.py
     python3 tools/measure.py STAGE       # frames an update
@@ -22,10 +22,10 @@ Tests, against the emulator (independent of each other, they can run at once):
 
 `tools/stages.py` holds the eight stages: tiles, maps, guards, enemies, difficulty.
 `tools/game.py` packs everything. `tools/capture.py` records the gallery.
-`python3 tools/music.py wav OUT.wav stage` renders a song without the emulator.
+`python3 tools/music.py wav OUT.wav stage0` renders a song without the emulator.
 
 Memory: bank 5 screen, data of the stage, code that runs seldom, music; bank 2
 engine and background ring; banks 0, 1, 3, 4, 6 graphics; bank 7 second screen and
-graphics above it. The stages and bosses, packed, fill what is left of the banks;
+graphics above it. The stages, bosses and tunes, packed, fill what is left of the banks;
 bank 4 also holds `src/front.asm`: title, stage pages, ends, start of a stage.
 `src/engine.asm` describes the objects and the shots.

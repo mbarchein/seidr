@@ -233,6 +233,9 @@ SPRITES = {k: eight(lambda v, f, k=k: human(k, v, f)) for k in ("wizard", "infan
 SPRITES["horse"] = eight(horse); SPRITES["catapult"] = eight(catapult); SPRITES["bolt"] = eight(bolt)
 SPRITES.update({k: shot(k) for k in SHOTS})
 SPRITES["cloud"] = [[cloud(f) for f in range(3)]] * 8; SPRITES["dragon"] = [[dragon(f) for f in range(3)]] * 8
+_v = [T(row) for row in ["     ##   # | #  #### ###| # ###### # | ###oooo### |  ##o##o### |  ###oo## # |   ###### # |    #oo#  # |    ####    |   #oooo#   |   ######   |   ######   |   ##o###   |  ###o####  |  ########  |   ##  ##   ",
+    "############| #   ##   # | #  ####  # | # ###### # | ###oooo### |  ##o##o##  |   ##oo##   |   ######   |    #oo#    |   ######   |   #oooo#   |   ######   |   ##o###   |  ###o####  |  ########  |   ##  ##   "]]
+POSES = [_v[0], _v[1], [r[::-1] for r in _v[0]]]                     # the wizard's triumph: staff on high, over his head, in the other hand
 ORDER = ["wizard", "infantry", "archer", "mage", "horse", "catapult", "bolt", "boss"] + SHOTS + ["cloud", "dragon"]
 BANK = dict(wizard=0, infantry=0, archer=1, mage=1, horse=3, catapult=4, bolt=7, boss=6, dragon=6, cloud=7,
             axe=0, orb=0, venom=1, star=1, arrow=3, spear=3, boulder=7, flame=7, hammer=7, puff=7, marker=7, soul=7)
@@ -263,9 +266,8 @@ def hud(top, kind="A"):
         for i in range(n): at[top + r][cx + i] = 64 | col
     text(0, 0, "SCORE", RED); text(3, 0, " 000000", WHI); text(7, 0, "HIGH", RED); text(10, 0, " 005000", WHI)
     text(0, 1, "LIFE", RED); bar(2, 1, 5, 38, RED)
-    text(8, 1, dict(A="GLOW", B="HUNT", C="PAGE").get(kind), YEL if kind == "A" else GRN); bar(10, 1, 5, 38, YEL if kind == "A" else GRN); text(16, 1, "LIVES", CYA)
-    for i, (k, pic) in enumerate(PICON.items()):
-        cx = 20 + i * 2
+    text(8, 1, dict(A="GLOW", B="HUNT", C="PAGE").get(kind), YEL if kind == "A" else GRN); bar(10, 1, 5, 38, YEL if kind == "A" else GRN)
+    for cx, k, pic in [(15, "life", HEART), (17, "soul", GHOST)] + [(20 + 2 * i, k, v) for i, (k, v) in enumerate(PICON.items())]:           # an icon and its number
         for y in range(8):
             for b in range(8):
                 if pic[y].ljust(8)[b] == "#": put(cx * 8 + b, (top + 1) * 8 + y)
@@ -276,7 +278,9 @@ PICON = {k: T(v) for k, v in dict(
     fire="   #    |   ##   | # ##   | ####  #| ##.## #|###..###|##...## | ##### ", death=" ###### |########|#  ##  #|#  ##  #|### ####| ###### | # ## # | # ## # ",
     dragon="#      #|##    ##|### ####|########|# #### #|  ####  |   ##   |   #  # ", frost="#  ##  #| # ## # |  ####  |########|########|  ####  | # ## # |#  ##  #",
     cloud="  ###   | #####  |####### |########| ###### |  # # # | # # #  |  # #   ", twin=" #    # |###  ###|###  ###| #    # |###  ###|###  ###|# #  # #|# #  # #").items()}
-PCOL = dict(fire=RED, death=WHI, dragon=GRN, frost=CYA, cloud=YEL, twin=MAG)
+HEART = T(" ##  ## |########|#..#####|#.######| ###### |  ####  |   ##   |        ".replace(".", " "))
+GHOST = T("   #    |  ###   | ## ##  | #   #  | # # #  | #   #  | ## ##  |  ###   ")
+PCOL = dict(life=RED, soul=WHI, fire=RED, death=WHI, dragon=GRN, frost=CYA, cloud=YEL, twin=MAG)
 SOLID, TALL, SPECIAL = 1, 2, 4
 def picture(s): 
     r = [x.ljust(16)[:16] for x in s.split("|")]; return [[c == "#" for c in x] for x in (r + [" " * 16] * 16)[:16]]

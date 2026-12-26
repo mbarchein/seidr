@@ -3,12 +3,34 @@
 ; screen of bank 5, the only one it can see; rows 22 and 23 are the panel.
 ; =============================================================================
 f_title: call f_clear
-        ld a,16
+        ld a,25
+        call f_tune
+        call play
+        ld a,16                         ; the logo, and the texts
         call blob
         ld hl,ring
-        ld de,$4000
-        ld bc,4096
-        ldir
+        ld de,$4000                     ; it comes by columns
+.col:   push de
+        ld b,128
+.row:   ld a,(hl)
+        ld (de),a
+        inc hl
+        inc d
+        ld a,d
+        and 7
+        jr nz,.nx
+        ld a,e
+        add a,32
+        ld e,a
+        jr c,.nx
+        ld a,d
+        sub 8
+        ld d,a
+.nx:    djnz .row
+        pop de
+        inc e
+        bit 5,e
+        jr z,.col
         ld de,$5800
         ld bc,512
         ldir
@@ -30,12 +52,27 @@ f_space: ld a,$7F                       ; carry: pressed
         cpl
         rra
         ret
-f_over: call f_clear
-        ld hl,x_over
+; the tune of the blob A; HL = its first song
+f_tune: push af
+        call music_off
+        pop af
+        ld de,TUNE
+        push de
+        call blob_at
+        pop hl
+        ret
+f_over: ld hl,x_over
         jr f_end.show
-f_end:  call f_clear
+f_end:  ld a,25
+        call f_tune
+        call play
         ld hl,x_end
-.show:  call page_text
+.show:  push hl
+        call f_clear
+        ld a,16
+        call blob
+        pop hl
+        call page_text
         ld b,60
         call f_wait
         jr f_key
@@ -45,12 +82,15 @@ f_wait: halt
 
 ; the stage STAGE: its page, while it is unpacked
 f_stage: call f_clear
-        ld hl,x_stages
-        call by_stage
-        call page_text
-        ld a,(stage)                    ; map, guards, colours, tiles
+        ld a,(stage)
+        add a,17
+        call f_tune
+        call play
+        ld a,(stage)                    ; map, guards, colours, texts, tiles
         ld de,map
         call blob_at
+        ld hl,p_page
+        call page_text
         ld hl,p_tcol
         ld de,tilecol
         call .thirteen
@@ -60,12 +100,12 @@ f_stage: call f_clear
         call .thirteen
         ld a,(stage)
         add a,8
-        call blob
+        ld de,ring+2816
+        call blob_at
         call f_shift
         ld hl,$50C0+14                  ; its name in the panel
         call f_wipe
-        ld hl,x_names
-        call by_stage
+        ld hl,p_name
         call page_text
         ld a,(quick)
         or a
@@ -94,19 +134,8 @@ f_boss: ld hl,$50C0+18
 .b:     ld (hl),$43
         inc hl
         djnz .b
-        ld hl,x_bosses
-        call by_stage
+        ld hl,p_foe
         jp page_text
-by_stage: ld a,(stage)
-        add a,a
-        ld e,a
-        ld d,0
-        add hl,de
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
-        ret
 f_wipe: ld b,8                          ; from HL to the end of the row
 .l:     push hl
 .c:     ld (hl),0
@@ -121,7 +150,9 @@ f_wipe: ld b,8                          ; from HL to the end of the row
 
 
 ; the stage has just been unpacked: the wizard at its foot
-f_init: ld hl,vars
+f_init: ld hl,walk4                     ; the wizard's own frames again
+        call f_pose
+        ld hl,vars
         ld de,vars+1
         ld bc,vars_end-vars-1
         ld (hl),0
@@ -273,6 +304,136 @@ f_enter: ld a,2                         ; nothing scrolls here: 25 updates a sec
         sub 8
         ld (b_src),a
         jp f_boss
+
+; --- the boss is dead: FIN 1, his souls go to the wizard; 2, his gesture; 3, he walks away -------
+f_win:  ld a,4                          ; nothing hurts him, and he does not flicker
+        ld (inv),a
+        ld ix,objs
+        ld a,(fin)
+        dec a
+        jr z,.souls
+        dec a
+        jr z,.pose
+        inc (ix+5)
+        ld a,(ix+1)                     ; clear of the walls of both sides
+        cp 32
+        jr nc,$+5
+        inc (ix+1)
+        cp 32
+        jr nc,$+5
+        inc (ix+1)
+        cp 209
+        jr c,.up
+        dec (ix+1)
+        dec (ix+1)
+.up:    ld a,(ix+2)
+        sub 2
+        ld (ix+2),a
+        cp 17
+        ret nc
+        xor a                           ; out of the screen
+        ld (fin),a
+        inc a
+        ld (event),a
+        ret
+.pose:  ld a,(tick)
+        rra
+        ret c
+        inc (ix+5)
+        ld hl,wint
+        dec (hl)
+        ret nz
+        ld (ix+3),0
+        ld a,3
+        ld (fin),a
+        ret
+.souls: ld (ix+3),4
+        ld (ix+5),0
+        ld a,(ix+1)                     ; the pose has only the first of the four shifts
+        and 6
+        jr z,.al
+        dec (ix+1)
+        dec (ix+1)
+.al:    ld hl,(objs+1)
+        ld (tgx),hl
+        ld a,(wleft)
+        or a
+        ld c,a
+        jr z,.home
+        ld a,(tick)                     ; the body bursts, and gives up a soul an update, if there is room
+        and 3
+        jr nz,.nb
+        ld a,SFX_BLAST
+        call sfx
+        call f_spot
+        ld a,T_PUFF
+        call still
+.nb:    call rnd
+        call heading
+        call f_spot
+        ld a,T_SOUL
+        ld (s_type),a
+        call launch
+        ld hl,wleft
+        jr c,.home
+        dec (hl)
+.home:  ld ix,shots+16*NBOLT
+        ld bc,(NSHOT-NBOLT)*256          ; C: how many there are
+.s:     ld a,(ix+0)
+        cp T_SOUL
+        jr nz,.n
+        inc c
+        ld (ix+4),3                     ; it neither fades nor steers on its own
+        ld a,(ix+5)
+        cp 10
+        jr c,.n                         ; first it flies away from the body
+        push bc
+        ld b,(ix+1)
+        ld c,(ix+2)
+        call aim
+        ld hl,(a_vx)
+        add hl,hl
+        add hl,hl
+        ld (ix+8),l
+        ld (ix+9),h
+        ld hl,(a_vy)
+        add hl,hl
+        add hl,hl
+        ld (ix+10),l
+        ld (ix+11),h
+        pop bc
+.n:     ld de,16
+        add ix,de
+        djnz .s
+        ld a,(wleft)
+        or c
+        ret nz
+        ld a,2                          ; all gathered
+        ld (fin),a
+        ld a,24
+        ld (wint),a
+        ld a,8
+        ld (flash),a
+        ld a,SFX_PICK
+        call sfx
+        ld hl,pose
+f_pose: ld de,ftab+24                   ; the three frames that look down
+        ld bc,6
+        ldir
+        ret
+f_spot:  call rnd                        ; BC = somewhere in the body
+        and 31
+        ld b,a
+        ld a,(bpos)
+        add a,b
+        ld b,a
+        call rnd
+        and 31
+        ld c,a
+        ld a,(bpos+1)
+        add a,c
+        ld c,a
+        ret
 
 ; --- what the tile under the feet does ----------------------------------------------------
 ; A tile, HL its place in the map, IX the wizard
@@ -577,6 +738,38 @@ f_shift: ld a,(b_w)                     ; bytes a frame: 48 rows of B_W columns 
         djnz .f
         pop bc
         djnz .d
+        ld hl,ring+2816                 ; they come by columns: to rows, at RING
+        ld de,ring
+        ld b,3
+.fr:    push bc
+        push de
+        ld a,(b_w)
+        add a,a
+        ld b,a
+        ld c,a
+.co:    push bc
+        push de
+        ld b,48
+.ro:    ld a,(hl)
+        inc hl
+        ld (de),a
+        ld a,e
+        add a,c
+        ld e,a
+        jr nc,$+3
+        inc d
+        djnz .ro
+        pop de
+        inc de
+        pop bc
+        djnz .co
+        pop de
+        ex de,hl
+        ld bc,(.size)
+        add hl,bc
+        ex de,hl
+        pop bc
+        djnz .fr
         ld hl,ring
         ld de,$C000
         ld b,3

@@ -1,9 +1,12 @@
 ; =============================================================================
 ; AY player: three channels, hardware envelope for throat singing and distortion.
-;   music_play   HL = song (tools/music.py). Interrupts off.
+; The tune of the stage waits unpacked at TUNE (tools/music.py): three songs.
+;   music_play   HL = song. Interrupts off.
+;   music_off    silence, so that another tune can be unpacked.
 ;   music_frame  once an interrupt; uses AF BC DE HL IX.
-; Song: speed, three order lists. Order list: patterns (dw), 0, loop address.
-; Pattern: $00-$5B note, $5E n speed, $5F rest, $60+ instrument, $80+ rows - 1, $FF end.
+; Song: three order lists. Order list: patterns (dw) or value and command: 1 key, 2 pick (each
+;   row strikes the note again), 3 frames a row, 4 instrument; 0, loop address.
+; Pattern: $00-$5B note, $5F rest, $60+ instrument, $80+ rows - 1, $FF end.
 ; Instrument: dw volumes, dw arpeggio; slide, mixer (1 no tone, 8 no noise),
 ;   noise period, envelope shape (0 none), vibrato.
 ; =============================================================================
@@ -17,14 +20,14 @@ C_ARP   equ 10
 C_NOTE  equ 12
 C_SLIDE equ 13
 C_ON    equ 15
-C_SIZE  equ 16
+C_PICK  equ 16
+C_KEY   equ 17
+C_SIZE  equ 18
 
 music_play:
-        ld a,(hl)
-        inc hl
-        ld (m_speed),a
         ld a,1
         ld (m_tick),a
+        ld (m_on),a
         ld ix,m_chan
         ld b,3
 .c:     ld e,(hl)
@@ -38,13 +41,39 @@ music_play:
         ld (ix+C_PAT+1),d
         ld (ix+C_LEFT),1
         ld (ix+C_LEN),1
-        ld (ix+C_ON),0
+        xor a
+        ld (ix+C_ON),a
+        ld (ix+C_PICK),a
+        ld (ix+C_KEY),a
         ld de,C_SIZE
         add ix,de
         djnz .c
         ret
 
+music_off: di
+        ld de,$0800                     ; the three volumes, 0
+.v:     ld bc,$FFFD
+        out (c),d
+        ld b,$BF
+        out (c),e
+        inc d
+        ld a,d
+        cp 11
+        jr nz,.v
+        ld hl,m_ay
+        ld b,14
+.z:     ld (hl),e
+        inc hl
+        djnz .z
+        ld a,e
+        ld (m_on),a
+        ei
+        ret
+
 music_frame:
+        ld a,(m_on)
+        or a
+        ret z
         ld hl,m_beat
         inc (hl)
         xor a
@@ -145,7 +174,12 @@ music_frame:
         ret
 
 m_row:  dec (ix+C_LEFT)
-        ret nz
+        jr z,.new
+        ld a,(ix+C_PICK)
+        and (ix+C_ON)
+        ret z
+        jr .strike
+.new:
         ld l,(ix+C_PAT)
         ld h,(ix+C_PAT+1)
 .next:  ld a,(hl)
@@ -156,17 +190,16 @@ m_row:  dec (ix+C_LEFT)
         jr nz,.len
         cp $60
         jr nc,.ins
-        cp $5E
-        jr z,.speed
         ld (ix+C_PAT),l
         ld (ix+C_PAT+1),h
         ld c,(ix+C_LEN)
         ld (ix+C_LEFT),c
         cp $5F
         jr z,.rest
+        add a,(ix+C_KEY)
         ld (ix+C_NOTE),a
         ld (ix+C_ON),1
-        ld (ix+C_SLIDE),0
+.strike: ld (ix+C_SLIDE),0
         ld (ix+C_SLIDE+1),0
         ld l,(ix+C_INS)
         ld h,(ix+C_INS+1)
@@ -190,12 +223,18 @@ m_row:  dec (ix+C_LEFT)
         ld l,(ix+C_NOTE)
         ld h,0
         add hl,hl
-        ld de,m_env
+        ld de,m_per                     ; the period of the note / 16
         add hl,de
         ld a,(hl)
         inc hl
         ld h,(hl)
         ld l,a
+        ld de,8
+        add hl,de
+        ld b,4
+.sh:    srl h
+        rr l
+        djnz .sh
         ld (m_ay+11),hl
         ret
 .rest:  ld (ix+C_ON),0
@@ -204,12 +243,10 @@ m_row:  dec (ix+C_LEFT)
         inc a
         ld (ix+C_LEN),a
         jr .next
-.speed: ld a,(hl)
-        inc hl
-        ld (m_speed),a
-        jr .next
 .ins:   sub $60
-        push hl
+        call .set
+        jp .next
+.set:   push hl
         ld e,a                          ; * 9
         ld d,0
         ld l,a
@@ -223,7 +260,7 @@ m_row:  dec (ix+C_LEFT)
         ld (ix+C_INS),l
         ld (ix+C_INS+1),h
         pop hl
-        jp .next
+        ret
 .order: ld l,(ix+C_ORD)
         ld h,(ix+C_ORD+1)
 .or:    ld e,(hl)
@@ -231,12 +268,31 @@ m_row:  dec (ix+C_LEFT)
         ld d,(hl)
         inc hl
         ld a,d
-        or a
-        jr nz,.go
+        cp $40
+        jr nc,.go
+        dec a
+        jr z,.key
+        dec a
+        jr z,.pick
+        dec a
+        jr z,.speed
+        dec a
+        ld a,e
+        push af
+        call z,.set
+        pop af
+        jr z,.or
         ld e,(hl)                       ; back to the loop
         inc hl
         ld d,(hl)
         ex de,hl
+        jr .or
+.key:   ld (ix+C_KEY),e
+        jr .or
+.pick:  ld (ix+C_PICK),e
+        jr .or
+.speed: ld a,e
+        ld (m_speed),a
         jr .or
 .go:    ld (ix+C_ORD),l
         ld (ix+C_ORD+1),h
@@ -373,6 +429,7 @@ m_channel: ld a,(ix+C_ON)
 
 m_speed: db 0
 m_tick: db 0
+m_on:   db 0
 ; the sound A; a bolt does not cut another sound
 sfx:    push hl
         or a

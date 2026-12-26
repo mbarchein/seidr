@@ -18,6 +18,7 @@ NBOLT   equ 6                           ; the first shots are only for the wizar
 NSHOT   equ NBOLT+11                ; (ESLOTS of the last ones are in use)
 NRECT   equ 11+NSHOT                    ; rectangles drawn in an update
 NCELL   equ 8+NSHOT                     ; groups of cells painted
+NSOULS  equ 40                          ; what a boss gives up
 RELOAD  equ 3                           ; updates between two bolts of the wizard
 SOLID   equ 1
 TALL    equ 2
@@ -53,6 +54,7 @@ K_FX    equ 4
 K_BOLT  equ 5
 K_SOUL  equ 6
 
+        include "sizes.inc"
         org $4000
         incbin "panel.scr"
         org $5B00
@@ -69,6 +71,9 @@ b_w:    db 0                            ; the boss: cells, colour, last x
 b_col:  db 0
 b_lim:  db 0
 p_tcol: ds 39
+p_name: ds NAME_LEN                     ; texts: its name, that of the boss, its page
+p_foe:  ds FOE_LEN
+p_page: ds PAGE_LEN
 tiles:  ds 13*32
 STAGE_END:
         incbin "tilefix.bin"
@@ -93,9 +98,7 @@ start:  di
         ld a,(quick)
         or a
         jr nz,new_game
-title:  ld hl,song_title
-        call play
-        ld hl,f_title
+title:  ld hl,f_title
         call front
         xor a
         ld (stage),a
@@ -119,8 +122,8 @@ do_stage: ld sp,$BFFE
         ld hl,f_init
         call front
         call panel
-        ld hl,song_stage
-        call play
+        ld a,(frames)
+        ld (last),a
         jp main
 charges: db 1,0,0,1,0,0
 play:   di
@@ -184,8 +187,6 @@ events: xor a
         ld a,(hl)
         cp 8
         jp c,do_stage
-        ld hl,song_title
-        call play
         ld hl,f_end
         call front
         ld c,2
@@ -241,8 +242,62 @@ clear_shots:
         ld b,NSHOT-NBOLT
         jr vacate
 
+; one more soul: a hundred are a life, and the counter, 0 again, flashes in red for a while
+soul_in: ld hl,souls                    ; in BCD
+        ld a,(hl)
+        add a,1
+        daa
+        ld (hl),a
+        ret nc
+        ld a,64
+        ld (hundred),a
+        ld a,SFX_PICK
+        call sfx
+        ld hl,lives
+        ld a,(hl)
+        cp 9
+        ret nc
+        inc (hl)
+        ret
+; panel: lives and souls
+counts: ld de,WROWS*256+256+16
+        call scradr
+        inc h
+        inc h
+        ld a,(lives)                    ; in the left half of the cell
+        rlca
+        rlca
+        rlca
+        rlca
+        or 15
+        ld b,a
+        call digits
+        inc l
+        ld a,(souls)
+        ld b,a
+        call digits
+        call back
+        add a,$1A
+        ld h,a
+        ld l,$E0+17                     ; the colour of the icon and the number
+        ld a,(hundred)
+        or a
+        ld a,$47
+        jr z,$+4
+        ld a,$C2                        ; red, flashing
+        ld (hl),a
+        inc l
+        ld (hl),a
+        ret
+
 ; every update: the light fades, and in the dark so does he
-light:  ld hl,gtick
+light:  ld hl,hundred
+        ld a,(hl)
+        or a
+        jr z,.no100
+        dec (hl)
+        call z,redraw
+.no100: ld hl,gtick
         dec (hl)
         ret nz
         ld a,(arena)
@@ -294,35 +349,18 @@ halos:  db 255,255,255,1,2,2,2,1,255,255,255
         db 255,2,4,5,5,5,5,5,4,2,255
         db 2,4,5,6,6,6,6,6,5,4,2
 
-; the end of a boss or of the wizard: FIN updates later comes the event FINEV
-finish: dec (hl)
-        ld a,(finev)
-        jr nz,.on
+; the end of the wizard: FIN updates later comes the event 2; that of a boss: F_WIN
+finish: ld a,(finev)
+        dec a
+        jr nz,.he
+        ld a,4
+        call page
+        jp f_win
+.he:    dec (hl)
+        ret nz
+        ld a,2
         ld (event),a
         ret
-.on:    cp 1
-        ret nz
-        ld a,2                          ; the boss bursts all over
-        ld (inv),a
-        ld a,(tick)
-        and 3
-        ret nz
-        ld a,SFX_BLAST
-        call sfx
-        call rnd
-        and 31
-        ld b,a
-        ld a,(bpos)
-        add a,b
-        ld b,a
-        call rnd
-        and 31
-        ld c,a
-        ld a,(bpos+1)
-        add a,c
-        ld c,a
-        ld a,T_PUFF
-        jp still
 
 hl16:   add hl,hl                       ; A = HL / 16, the map row
         add hl,hl
@@ -1414,19 +1452,23 @@ bossdmg: ld b,a                         ; the boss loses A, less the harder it i
         ld (bpos),hl
         ld a,255
         ld (objs+16),a
-        ld a,60
-        ld (fin),a
         ld a,1
+        ld (fin),a
         ld (finev),a
+        ld a,NSOULS
+        ld (wleft),a
         ld a,8
         ld (flash),a
         push ix
         call clear_shots
         ld hl,slay
         call foes
+        ld hl,song_win
+        call play
         pop ix
         xor a
         ld (nspr),a
+        ld (twint),a
         ld a,$99
         call points
         jp redraw
@@ -1621,14 +1663,7 @@ hud:    ld hl,hudd
         inc l
         djnz .pc
         call .bars
-        ld de,WROWS*256+256+19
-        call scradr
-        inc h
-        inc h
-        ld a,(lives)
-        or $F0
-        ld b,a
-        call digits
+        call counts
         ld de,WROWS*256+3
         ld bc,score
         call .six
@@ -1814,10 +1849,12 @@ scradr: ld a,d                          ; HL = hidden screen, cell row D, column
         include "tables.inc"
         include "dzx0.asm"
         include "music.asm"
-        include "songs.inc"
 ltx:    db 0
 lty:    db 0
-        DISPLAY "free under $8000: ",/D,$7FF0-$
+wleft:  db 0                            ; souls the dead boss has yet to give up
+wint:   db 0
+hundred: db 0                           ; updates the counter still flashes
+        include "songs.inc"
         ASSERT $ <= $7FF0
 
         org $8000
@@ -1996,11 +2033,7 @@ wizard: xor a
         ld hl,fin
         ld a,(hl)
         or a
-        jr z,.lives
-        call finish
-        ld a,(finev)
-        cp 2
-        ret z
+        jp nz,finish
 .lives: ld hl,reloadt
         ld a,(hl)
         or a
@@ -2686,17 +2719,7 @@ shot:   inc (ix+5)
         jp nc,.col
         ld a,SFX_SOUL
         call sfx
-        ld hl,souls
-        inc (hl)
-        ld a,(hl)
-        cp 50                           ; fifty souls, a life
-        jr c,.fd
-        ld (hl),0
-        ld hl,lives
-        ld a,(hl)
-        cp 9
-        jr nc,.fd
-        inc (hl)
+        call soul_in
 .fd:    ld a,(glow)
         add a,3
         cp GLOW
@@ -3755,6 +3778,8 @@ copy_attrs:
         ld c,a
         ld a,(objs+2)
         sub 24
+        jr nc,$+3
+        xor a
         rrca
         rrca
         rrca

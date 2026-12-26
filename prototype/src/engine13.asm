@@ -2,10 +2,15 @@
 ; Seidr, engine test, third version: every enemy attacks in its own way, the
 ; bosses follow scripts, shots hit the wizard and his fire hits them. While the
 ; level does not scroll only the cells that changed are copied to the screen.
+; Solid tiles stop the wizard and the troops, tall ones also the shots. Guards rise
+; from behind the parapets to shoot. Traps, food and six powers (keys 1 to 6) are
+; tiles that act under the wizard's feet.
 ; From the command line: WROWS, ISR_T, CAM0, NSPR; from scene.inc: BOSSID...
 ; Object (16 bytes): +0 type, +1 x, +2 y+32, +3 direction (0 north, clockwise),
 ;   +4 timer, +5 animation, +6 slowness mask, +7 x limit, +8 attack timer,
-;   +9 state (0 walks, 1 prepares, 2 rushes, 3 boss returns), +10 its timer, +11 hits
+;   +9 state (0 walks, 1 prepares, 2 rushes, 3 boss returns, 4 guard behind a
+;   parapet), +10 its timer, +11 hits, +12 rows shown (0 all), +13 step of a guard
+;   +0 = 255: nobody there
 ; Shot (16 bytes): +0 type (255 free), +1 x, +2 y+32, +3 direction, +4 life,
 ;   +5 animation, +6 +7 fractions of x and y, +8 vx, +10 vy (8.8), +12 kind,
 ;   +13 heading in 16ths, or y on the ground, +14 spins, +15 colour
@@ -16,6 +21,15 @@ WCOLS   equ 32
 WH      equ WROWS*8
 MAPROWS equ 64
 NSHOT   equ 11
+SOLID   equ 1
+TALL    equ 2
+SPECIAL equ 4
+SPIKES  equ 15                          ; tiles, as EXTRA in art12.py
+PLATE   equ 16
+SNARE   equ 17
+HORN    equ 18
+APPLE   equ 19
+POWER1  equ 20
 LIFE    equ 37
 T_BOLT  equ 6
 T_BOSS  equ 7
@@ -30,6 +44,8 @@ T_STAR  equ 15
 T_HAMMER equ 16
 T_PUFF  equ 17
 T_MARKER equ 18
+T_CLOUD equ 19
+T_DRAGON equ 20
 K_STRAIGHT equ 0
 K_HOMING equ 1
 K_LOB   equ 2
@@ -77,8 +93,733 @@ start:  di
 .s:     ld (hl),255
         add hl,de
         djnz .s
+        IF BOSSID == 0
+        ld a,(cam)
+        neg
+        and 15
+        add a,32
+        ld c,a
+        ld hl,(cam)
+        ld de,15
+        add hl,de
+        call hl16
+        ld b,10
+.g:     push bc
+        push af
+        call post_at
+        pop af
+        pop bc
+        inc a
+        and 63
+        ld e,a
+        ld a,c
+        add a,16
+        ld c,a
+        ld a,e
+        djnz .g
+        ENDIF
         ei
         jp main
+hl16:   ld a,l                          ; A = HL / 16, the map row
+        srl h
+        rra
+        srl h
+        rra
+        rra
+        rra
+        and 63
+        ret
+
+; the guard of the map row A, whose top is at the height C (+32), takes a free place
+post_at: ld e,a
+        ld d,0
+        ld hl,posts
+        add hl,de
+        ld a,(hl)
+        inc a
+        ret z
+        dec a
+        ld e,a
+        ld ix,objs+16
+        ld a,(ix+0)
+        inc a
+        jr z,.ok
+        ld ix,objs+32
+        ld a,(ix+0)
+        inc a
+        ret nz
+.ok:    ld a,e
+        and 15
+        ld (ix+0),a
+        ld a,e
+        and $F0
+        add a,2
+        ld (ix+1),a
+        ld a,c
+        sub 6
+        ld (ix+2),a
+        ld (ix+3),4
+        ld (ix+5),0
+        ld (ix+9),4
+        ld (ix+10),20
+        ld (ix+11),2
+        ld (ix+12),6
+        ld (ix+13),0
+        ret
+post_scan:                              ; a whole map row has just come into view
+        IF BOSSID == 0
+        ld a,(cam)
+        and 15
+        ret nz
+        ld hl,(cam)
+        call hl16
+        ld c,32
+        jr post_at
+        ELSE
+        ret
+        ENDIF
+
+; the guard IX: crouches, rises, shoots, stays exposed, crouches
+post:   ld a,(ix+2)
+        cp 32+WH-4
+        jr c,.on
+        ld (ix+0),255
+        ret
+.on:    dec (ix+10)
+        ret nz
+        ld a,(ix+13)
+        inc a
+        ld (ix+13),a
+        dec a
+        jr z,.rise
+        dec a
+        jr z,.shoot
+        ld (ix+13),0
+        ld a,(ix+2)
+        add a,6
+        ld (ix+2),a
+        ld (ix+12),6
+        call rnd
+        and 15
+        add a,22
+        ld (ix+10),a
+        ret
+.rise:  ld a,(ix+2)
+        sub 6
+        ld (ix+2),a
+        ld (ix+12),12
+        ld (ix+10),8
+        call source
+        call aim
+        ld a,(a_idx)
+        inc a
+        rrca
+        and 7
+        ld (ix+3),a
+        ret
+.shoot: ld (ix+10),14
+        ld a,(ix+0)
+        dec a
+        jp z,a_infantry.spear
+        dec a
+        jp z,a_archer
+        jp a_mage
+
+; --- what the tile under the feet does ----------------------------------------------------
+; A tile, HL its place in the map, IX the wizard
+special: cp SPIKES
+        jr nz,.n1
+        ld a,7
+        jp hurt
+.n1:    push af
+        push hl
+        ld a,h                          ; the floor that stays: slabs in the temple
+        cp high map
+        ld a,0
+        jr nz,$+4
+        ld a,7
+        call set_tile
+        pop hl
+        pop af
+        cp PLATE
+        jr z,.plate
+        cp SNARE
+        jr z,.snare
+        cp HORN
+        jr z,.horn
+        cp APPLE
+        jr z,.apple
+        sub POWER1
+        ld e,a
+        ld d,0
+        ld hl,pcount
+        add hl,de
+        ld a,(hl)
+        cp 9
+        jr nc,.pts
+        inc (hl)
+.pts:   ld a,$20
+        jp points
+.snare: ld a,20
+        ld (snared),a
+        ld a,3
+        jp hurt
+.horn:  ld a,8
+        jr .heal
+.apple: ld a,16
+.heal:  ld hl,life
+        add a,(hl)
+        cp LIFE
+        jr c,$+4
+        ld a,LIFE
+        ld (hl),a
+        jr .pts
+.plate: ld a,T_ARROW                    ; two darts, one from each side
+        ld (s_type),a
+        ld a,(ix+1)
+        sub 72
+        jr nc,$+4
+        ld a,20
+        ld b,a
+        ld a,(ix+2)
+        add a,4
+        ld c,a
+        push bc
+        call aimed_bc
+        pop bc
+        ld a,(ix+1)
+        add a,72
+        jr c,.far
+        cp 224
+        jr c,.nf
+.far:   ld a,224
+.nf:    ld b,a
+        jp aimed_bc
+
+; tile A at HL in the map, on the ring and in the colours
+set_tile: ld (hl),a
+        ld c,a
+        ld a,l
+        and 15
+        add a,a
+        ld (.col),a
+        ld de,map
+        or a
+        sbc hl,de
+        ld a,l
+        and $F0
+        ld l,a                          ; HL = height in the level
+        push hl
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,tiles
+        add hl,de
+        ex (sp),hl                      ; stack: graphic
+        push hl
+        ld a,(cam)                      ; cell row in the window
+        add a,4
+        rrca
+        rrca
+        rrca
+        and 31
+        ld e,a
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,(cam+1)
+        ld d,a
+        ld a,(cam)
+        add a,4
+        jr nc,$+3
+        inc d
+        ld a,d
+        and 3
+        rrca
+        rrca
+        rrca
+        or e
+        ld e,a
+        ld a,l
+        sub e
+        and 127
+        ld e,a
+        ld a,c
+        ld d,high tilecol
+        push af
+        call .cell
+        pop af
+        inc e
+        call .cell
+        ld a,255
+        ld (akey5),a
+        ld (akey7),a
+        pop hl
+        ld de,(cam)
+        or a
+        sbc hl,de
+        ld a,h
+        and 3
+        ld h,a
+        cp 3
+        ld c,l                          ; C = y of the first line in the window
+        jr z,.sg                        ; over the top
+        or a
+        jr nz,.out
+        ld a,c
+        cp WH
+        jr nc,.out
+.sg:    pop de                          ; graphic
+        ld a,255
+        ld (trect),a
+        ld b,16
+.ln:    ld a,c
+        cp WH
+        jr nc,.nx
+        ld hl,trect                     ; the rectangle: first y, rows
+        bit 7,(hl)
+        jr z,.has
+        ld (hl),a
+        inc hl
+        ld (hl),0
+        jr .cnt
+.has:   inc hl
+.cnt:   inc (hl)
+        ld hl,top
+        add a,(hl)
+        jr c,.w
+        cp WH
+        jr c,.nw
+.w:     sub WH
+.nw:    call crow_addr
+        ld a,l
+.col equ $+1
+        or 0
+        ld l,a
+        ld a,h
+        add a,high ring
+        ld h,a
+        ld a,(de)
+        ld (hl),a
+        inc hl
+        inc de
+        ld a,(de)
+        ld (hl),a
+        dec de
+.nx:    inc de
+        inc de
+        inc c
+        djnz .ln
+        ld a,(.col)
+        ld (trect+2),a
+        ret
+.out:   pop de
+        ret
+.cell:  ld b,a                          ; colours of tile A in the window cell row E
+        ld a,e
+        cp WROWS
+        ret nc
+        push de
+        ld hl,ctop
+        add a,(hl)
+        cp WROWS
+        jr c,$+4
+        sub WROWS
+        call crow_addr
+        ld a,(.col)
+        or l
+        ld l,a
+        ld de,cdim
+        add hl,de
+        ex de,hl
+        ld h,high tilecol
+        ld l,b
+        ld a,(hl)
+        ld (de),a
+        inc de
+        ld (de),a
+        dec de
+        set 5,l
+        ld a,(hl)
+        ld hl,clit-cdim
+        add hl,de
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        pop de
+        ret
+trect:  db 255,0,0,2
+
+; --- the powers: 1 ring of fire, 2 sudden death, 3 dragon, 4 frost, 5 poison, 6 double --------
+powers: ld hl,flash
+        ld a,(hl)
+        or a
+        jr z,.keys
+        dec (hl)
+        ld a,(hl)
+        ld hl,clit
+        ld e,7
+        cp 3
+        jr nc,.lit
+        ld hl,cdim
+        ld e,0
+.lit:   ld (csrc),hl
+        ld (always),a                   ; 0 at the end: colours only when they change
+        ld a,e
+        out ($FE),a
+.keys:  ld bc,$F7FE
+        in a,(c)
+        cpl
+        and 31
+        ld e,a
+        ld b,$EF
+        in a,(c)
+        cpl
+        and 16
+        add a,a
+        or e
+        ld hl,pkey
+        ld e,(hl)
+        ld (hl),a
+        ld d,a
+        ld a,e
+        cpl
+        and d
+        jr z,.nk
+        ld b,0
+.fb:    inc b
+        rra
+        jr nc,.fb
+        ld a,b
+        ld (cast),a
+.nk:    ld a,(cast)
+        or a
+        jp z,.run
+        ld e,a
+        xor a
+        ld (cast),a
+        ld d,a
+        ld hl,pcount-1
+        add hl,de
+        ld a,(hl)
+        or a
+        jp z,.run
+        dec (hl)
+        ld a,2
+        ld (hudd),a
+        ld hl,.run
+        push hl
+        dec e
+        jr z,.fire
+        dec e
+        jr z,.death
+        dec e
+        jr z,.dragon
+        dec e
+        jr z,.frost
+        dec e
+        jr z,.cloud
+        ld a,110                        ; his double, mirrored on the line beside him
+        ld (twint),a
+        ld a,(objs+1)
+        add a,12
+        ld (axis),a
+        ret
+.frost: ld a,80
+        ld (frozen),a
+        ret
+.death: ld a,5
+        ld (flash),a
+        ld a,24
+        ld (bdam),a
+        ld hl,slay
+        jp foes
+.dragon: ld a,1
+        ld (bdam),a
+        ld a,(objs+1)
+        sub 18
+        jr nc,$+3
+        xor a
+        cp 200
+        jr c,$+4
+        ld a,200
+        ld (drake+1),a
+        ld a,32+WH-2
+        ld (drake+2),a
+        ret
+.fire:  ld a,5
+        ld (flash),a
+        ld hl,shots                     ; it burns every shot in the air
+        ld de,16
+        ld b,NSHOT
+.fs:    ld (hl),255
+        add hl,de
+        djnz .fs
+        ld b,8
+.fl:    push bc
+        ld a,b
+        add a,a
+        call heading
+        ld a,(objs+1)
+        add a,2
+        ld b,a
+        ld a,(objs+2)
+        add a,4
+        ld c,a
+        ld a,T_FLAME
+        ld (s_type),a
+        call launch
+        ld (iy+12),K_BOLT
+        ld (iy+4),30
+        pop bc
+        djnz .fl
+        ret
+.cloud: ld a,64
+        ld (cloudt),a
+        ld a,(objs+3)                   ; two tiles ahead of him
+        ld e,a
+        ld d,0
+        ld hl,dxt
+        add hl,de
+        ld a,(hl)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld hl,dyt
+        add hl,de
+        ld a,(hl)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(objs+1)
+        add a,6
+        add a,b
+        cp 226
+        jr c,$+4
+        ld a,226
+        cp 30
+        jr nc,$+4
+        ld a,30
+        ld (cloudx),a
+        ld a,(objs+2)
+        add a,8
+        add a,c
+        cp 32+WH-28
+        jr c,$+4
+        ld a,32+WH-28
+        cp 62
+        jr nc,$+4
+        ld a,62
+        ld (cloudy),a
+        ld hl,.puffs
+        ld b,5
+.cp:    push bc
+        ld a,(cloudx)
+        add a,(hl)
+        ld b,a
+        inc hl
+        ld a,(cloudy)
+        add a,(hl)
+        ld c,a
+        inc hl
+        push hl
+        ld a,T_CLOUD
+        call still
+        pop hl
+        pop bc
+        ld (iy+5),b
+        djnz .cp
+        ret
+.puffs: db -6,-8, -24,-18, 12,-20, -22,6, 14,4
+
+.run:   ld hl,frozen
+        ld a,(hl)
+        or a
+        jr z,$+3
+        dec (hl)
+        ld hl,cloudt
+        ld a,(hl)
+        or a
+        jr z,.nc
+        dec (hl)
+        ld a,(scr)
+        ld hl,cloudy
+        add a,(hl)
+        ld (hl),a
+        cp 32+WH
+        jr c,.ci
+        xor a
+        ld (cloudt),a
+        jr .nc
+.ci:    sub 28
+        ld (zone+2),a
+        ld a,(cloudx)
+        sub 28
+        ld (zone+1),a
+        ld ix,zone
+        ld a,$44
+        ld bc,$0707
+        call paint
+        ld a,(cloudt)
+        and 7
+        ld hl,poison
+        call z,foes
+.nc:    ld ix,drake
+        ld a,(ix+2)
+        or a
+        jr z,.nd
+        sub 4
+        cp 5
+        jr nc,$+3
+        xor a
+        ld (ix+2),a
+        jr z,.nd
+        inc (ix+5)
+        ld a,(ix+1)
+        push af
+        ld (ix+1),0                     ; fire from side to side of the window
+        ld a,(tick)
+        and 1
+        add a,a
+        add a,a
+        add a,$42
+        ld bc,$0520
+        call paint
+        pop af
+        ld (ix+1),a
+        ld hl,burn
+        call foes
+.nd:    ld hl,(objs+1)
+        ld (tgx),hl
+        ld a,(twint)
+        or a
+        ret z
+        dec a
+        ld (twint),a
+        ld ix,twin
+        ld a,(objs+1)
+        ld e,a
+        ld a,(axis)
+        sub e
+        ld e,a
+        ld a,(axis)
+        add a,e                         ; 2 * axis - x
+        ld d,a
+        rra                             ; (carry: beyond 255)
+        cp 119
+        ld a,d
+        jr c,$+4
+        ld a,238
+        bit 7,e
+        jr z,.tx                        ; the wizard is past the line
+        ld a,(axis)
+        add a,e
+        jr c,.tx
+        ld a,2
+.tx:    ld (ix+1),a
+        ld a,(objs+2)
+        ld (ix+2),a
+        ld a,(objs+3)
+        neg
+        and 7
+        ld (ix+3),a
+        ld a,(objs+5)
+        ld (ix+5),a
+        ld a,$47
+        ld bc,$0302
+        call paint
+        ld a,(tick)                     ; half of the time the enemy goes for him
+        and 16
+        ret z
+        ld hl,(twin+1)
+        ld (tgx),hl
+        ret
+
+; HL on every enemy in the window, IY
+foes:   ld (.c+1),hl
+        ld a,(nspr)
+        or a
+        ret z
+        ld b,a
+        ld iy,objs+16
+.l:     ld a,(iy+0)
+        inc a
+        jr z,.n
+        ld a,(iy+2)
+        cp 24
+        jr c,.n
+        cp 32+WH
+        jr nc,.n
+        push bc
+        push iy
+.c:     call 0
+        pop iy
+        pop bc
+.n:     ld de,16
+        add iy,de
+        djnz .l
+        ret
+burn:   ld a,(drake+2)                  ; the row the dragon is over
+        sub (iy+2)
+        add a,24
+        cp 48
+        ret nc
+slay:   ld a,(iy+0)
+        cp T_BOSS
+        jr z,.boss
+        push iy
+        ld b,(iy+1)
+        ld c,(iy+2)
+        ld a,T_PUFF
+        call still
+        pop iy
+        jp kill
+.boss:  ld a,(bdam)
+        jp bossdmg
+poison: ld a,(iy+0)
+        cp T_BOSS
+        jr nz,.t
+        ld a,(cloudx)
+        sub (iy+1)
+        cp BOSSW*8
+        ret nc
+        ld a,(cloudy)
+        sub (iy+2)
+        add a,16
+        cp 80
+        ret nc
+        ld a,3
+        jp bossdmg
+.t:     ld a,(cloudx)
+        sub (iy+1)
+        add a,28
+        cp 68
+        ret nc
+        ld a,(cloudy)
+        sub (iy+2)
+        add a,28
+        cp 72
+        ret nc
+        dec (iy+11)
+        ret nz
+        jr slay
+pkey:   db 0
+bdam:   db 0
+axis:   db 0
+cloudx: db 0
+cloudy: db 0
+zone:   db 0,0,0
 
 ; one attack of the enemy IX, by type
 attack: ld a,(ix+0)
@@ -93,13 +834,13 @@ attack: ld a,(ix+0)
         ; the catapult: a boulder over the troops to where the wizard is now
         call source
 lob:    push bc
-        ld a,(objs+1)
+        ld a,(tgx)
         add a,2
         ld (ltx),a
         sub b
         call .v
         ld (a_vx),hl
-        ld a,(objs+2)
+        ld a,(tgy)
         add a,6
         ld (lty),a
         sub c
@@ -171,14 +912,14 @@ source: ld a,(ix+0)                     ; BC = where the shot of IX is born
 
 ; velocity of length 1 from BC to the wizard, and its heading in 16ths
 aim:    ld l,0
-        ld a,(objs+1)
+        ld a,(tgx)
         add a,2
         sub b
         jr nc,.xp
         neg
         set 0,l
 .xp:    ld d,a
-        ld a,(objs+2)
+        ld a,(tgy)
         add a,4
         sub c
         jr nc,.yp
@@ -362,6 +1103,7 @@ shotdef: db K_BOLT,6,40,0,$46
         db K_RETURN,4,60,1,$47          ; hammer
         db K_FX,1,8,0,$46               ; burst
         db K_FX,1,32,0,$42              ; where the boulder will fall
+        db K_FX,1,64,0,$44              ; poison
 
         IF BOSSID
 ; --- the boss: scripts of patterns, pairs pattern and shot --------------------------------
@@ -407,7 +1149,10 @@ bpat:   db 0
 btype:  db 0
 bcnt:   db 0
 bang:   db 0
-boss:   ld a,(objs+1)                   ; touching it hurts
+boss:   ld a,(frozen)
+        or a
+        ret nz
+        ld a,(objs+1)                   ; touching it hurts
         sub (ix+1)
         add a,4
         cp BOSSW*8-12
@@ -646,6 +1391,27 @@ hud:    ld hl,hudd
         or a
         ret z
         dec (hl)
+        ld de,WROWS*256+256+21          ; how many of each power
+        call scradr
+        inc h
+        inc h
+        ld de,pcount
+        ld b,6
+.pc:    push bc
+        push de
+        ld a,(de)
+        rlca
+        rlca
+        rlca
+        rlca
+        or 15
+        ld b,a
+        call digits
+        pop de
+        pop bc
+        inc de
+        inc l
+        djnz .pc
         ld a,(life)
         ld c,a
         ld b,5
@@ -824,6 +1590,7 @@ scradr: ld a,d                          ; HL = hidden screen, cell row D, column
         include "objs.inc"
 ltx:    db 0
 lty:    db 0
+        DISPLAY "free under $8000: ",/D,$7FF0-$
         ASSERT $ <= $7FF0
 
         org $8000
@@ -837,7 +1604,10 @@ main:   ld a,(hold)                     ; tests stop here, with no sprites on th
         call wizard
         ld a,(scr)
         or a
-        call nz,scroll_step
+        jr z,.ns
+        call scroll_step
+        call post_scan
+.ns:    call powers
         call objects
         call move_shots
         call draw_all
@@ -880,6 +1650,18 @@ always: db 0
 force:  db 0
 demo:   db 1
 tick:   db 0
+cast:   db 0                            ; power to invoke, 1 to 6
+pcount: db 1,1,1,1,1,1
+flash:  db 0
+frozen: db 0
+snared: db 0
+cloudt: db 0
+twint:  db 0
+csrc:   dw cdim
+tgx:    db 0
+tgy:    db 0
+twin:   ds 16
+drake:  db T_DRAGON,0,0,0,0,0,0,0
 scr:    db 0
 nspr:   db NSPR
 cam:    dw CAM0+WH+8
@@ -967,6 +1749,22 @@ wizard: xor a
         ld a,T_BOLT
         ld (s_type),a
         call launch
+        ld a,(twint)
+        or a
+        jr z,.move
+        ld hl,(twin+1)
+        ld b,l
+        inc b
+        inc b
+        ld a,h
+        add a,4
+        ld c,a
+        ld a,(twin+3)
+        add a,a
+        push bc
+        call heading
+        pop bc
+        call launch
 .move:  ld e,0
         ld bc,$FBFE
         in a,(c)
@@ -996,11 +1794,11 @@ wizard: xor a
         add hl,de
         ld a,(hl)
         cp 255
-        jr z,.idle
+        jp z,.idle
         jr .dir
 .nokey: ld a,(demo)
         or a
-        jr z,.idle
+        jp z,.idle
         ld a,(tick)                     ; attract: the eight directions in turn
         rrca
         rrca
@@ -1008,42 +1806,151 @@ wizard: xor a
         rrca
         and 7
 .dir:   ld (ix+3),a
-        inc (ix+5)
-        ld e,a
+        ld hl,snared
+        ld a,(hl)
+        or a
+        jr z,.free
+        dec (hl)
+        jp .idle
+.free:  inc (ix+5)
+        ld a,(ix+1)                     ; inside something solid he can always leave
+        add a,6
+        ld b,a
+        ld a,(ix+2)
+        add a,13
+        ld c,a
+        call tile_at
+        and SOLID
+        ld (.in),a
+        ld e,(ix+3)
         ld d,0
         ld hl,dxt
         add hl,de
-        ld a,(ix+1)
-        add a,(hl)
+        ld a,(hl)
+        or a
+        jr z,.nx
+        ld b,2                          ; feet: x+2 to x+9, y+10 to y+15
+        jp m,$+5
+        ld b,9
+        add a,(ix+1)
         cp (ix+7)
         jr nc,.nx
-        ld (ix+1),a
-.nx:    ld hl,dyt
+        ld (.x),a
+        add a,b
+        ld b,a
+        ld a,(ix+2)
+        add a,10
+        ld c,a
+        push bc
+        call .stop
+        pop bc
+        jr nz,.nx
+        ld a,c
+        add a,5
+        ld c,a
+        call .stop
+        jr nz,.nx
+.x equ $+1
+        ld (ix+1),0
+.nx:    ld e,(ix+3)
+        ld d,0
+        ld hl,dyt
         add hl,de
         ld a,(hl)
         or a
-        jr z,.idle
+        jr z,.under
+        ld (.dy),a
+        ld c,10
+        jp m,$+5
+        ld c,15
+        add a,(ix+2)
+        add a,c
+        ld c,a
+        ld a,(ix+1)
+        add a,2
+        ld b,a
+        push bc
+        call .stop
+        pop bc
+        jr nz,.under
+        ld a,b
+        add a,7
+        ld b,a
+        call .stop
+        jr nz,.under
+.dy equ $+1
+        ld a,0
         IF BOSSID == 0                  ; (the arena of a boss does not scroll)
+        or a
         jp p,.dn
         ld a,(ix+2)
         cp 32+WH*9/16
         jr nc,.dn
         ld a,2                          ; the level moves instead of the wizard
         ld (scr),a
-        ret
+        jr .under
         ENDIF
-.dn:    ld a,(ix+2)
-        add a,(hl)
+.dn:    ld a,(.dy)
+        add a,(ix+2)
         cp 34
-        ret c
+        jr c,.under
         cp 32+WH-15
-        ret nc
+        jr nc,.under
         ld (ix+2),a
+.under: ld a,(ix+1)
+        add a,6
+        ld b,a
+        ld a,(ix+2)
+        add a,13
+        ld c,a
+        call tile_at
+        and SPECIAL
+        jr z,.idle
+        ld a,(hl)
+        call special
 .idle:  ld a,(force)
         or a
         ret z
         ld a,2
         ld (scr),a
+        ret
+.stop:  call tile_at                    ; Z if he can step on the point BC
+.in equ $+1
+        ld b,0
+        dec b
+        ret z
+        and SOLID
+        ret
+; A = properties of the tile at the point BC (y+32), HL its place in the map
+tile_at: ld hl,(cam)
+        ld e,c
+        ld d,0
+        add hl,de
+        ld de,-32
+        add hl,de
+        ld a,l
+        and $F0
+        ld l,a
+        ld a,h
+        and 3
+        ld h,a
+        ld a,b
+        rrca
+        rrca
+        rrca
+        rrca
+        and 15
+        or l
+        ld l,a
+        ld de,map
+        add hl,de
+        push hl
+        ld a,(hl)
+        add a,64
+        ld l,a
+        ld h,high tilecol
+        ld a,(hl)
+        pop hl
         ret
 ; the wizard loses A of his life, unless he was hit a moment ago
 hurt:   ld l,a
@@ -1076,17 +1983,38 @@ objects:
         add ix,de
         djnz .o
         ret
-object: ld a,(scr)
+object: ld a,(ix+0)
+        inc a
+        ret z
+        ld a,(scr)
         add a,(ix+2)
         ld (ix+2),a
+        IF BOSSID
         ld a,(ix+0)
         cp T_BOSS
-        IF BOSSID
         jp z,boss
         ENDIF
+        ld a,(frozen)
+        or a
+        jr nz,.ice
+        ld a,(ix+9)
+        cp 4
+        jp z,post
         ld a,(tick)
         and (ix+6)
         ret nz
+        jr .act
+.ice:   ld a,$45
+        ld bc,$0202
+        call paint
+        ld a,(ix+2)
+        cp 32+WH
+        ret c
+        ld a,(ix+9)
+        cp 4
+        jp z,post
+        jp respawn
+.act:
         ld a,(objs+1)                   ; contact
         sub (ix+1)
         add a,8
@@ -1104,8 +2032,8 @@ object: ld a,(scr)
         dec a
         jr z,.prep
         inc (ix+5)                      ; rushing: twice as fast, straight
-        call step
-        call nc,step
+        call stepw
+        call nc,stepw
         jr c,.end
         dec (ix+10)
         jr nz,.in
@@ -1119,7 +2047,7 @@ object: ld a,(scr)
         ld (ix+9),0
         jp attack
 .walk:  inc (ix+5)
-        call step
+        call stepw
         jr nc,.in
         ld a,8                          ; a side of the window: mirror
         sub (ix+3)
@@ -1164,14 +2092,14 @@ object: ld a,(scr)
         and 7
         ld (ix+3),a
         ret
-.chase: ld a,(objs+1)
+.chase: ld a,(tgx)
         sub (ix+1)
         call .sign
         ld c,a
         add a,a
         add a,c
         ld c,a
-        ld a,(objs+2)
+        ld a,(tgy)
         sub (ix+2)
         call .sign
         add a,c
@@ -1193,6 +2121,34 @@ object: ld a,(scr)
         ret nc
         dec a
         ret
+; the enemy IY is dead
+kill:   push ix
+        push iy
+        pop ix
+        ld a,(ix+9)
+        cp 4
+        jr nz,.r
+        ld (ix+0),255
+        jr .p
+.r:     call respawn
+.p:     pop ix
+        ld a,$50
+        jp points
+        IF BOSSID
+bossdmg: ld e,a                         ; the boss loses A
+        ld a,(bosshp)
+        sub e
+        jr c,.z
+        cp 3
+        jr nc,.ok
+.z:     ld a,BARN*8-3                   ; (test: it starts again)
+.ok:    ld (bosshp),a
+        ld a,2
+        ld (hudd),a
+        ret
+        ELSE
+bossdmg: ret
+        ENDIF
 respawn: call rnd                       ; back at the top
         and $7E
         add a,56
@@ -1200,6 +2156,7 @@ respawn: call rnd                       ; back at the top
         ld (ix+2),14
         ld (ix+3),4
         ld (ix+9),0
+        ld (ix+12),0
         ld l,(ix+0)
         ld h,0
         ld de,hits-1
@@ -1221,6 +2178,45 @@ reload: ld l,(ix+0)                     ; until the next attack
 hits:   db 1,1,2,2,3
 ;       lancer, archer, mage, rider, catapult (in its own steps)
 waits:  db 34,16,24,46,9
+; a step of a trooper: a solid tile turns him, unless he came out of one
+stepw:  ld l,(ix+1)
+        ld h,(ix+2)
+        push hl
+        call step
+        pop hl
+        ret c
+        push hl
+        ld a,(ix+1)
+        ld b,a
+        ld c,(ix+2)
+        call .solid
+        pop bc
+        ret z
+        push bc
+        call .solid
+        pop bc
+        ret nz
+        ld (ix+1),b
+        ld (ix+2),c
+        call rnd
+        and 2
+        add a,(ix+3)
+        inc a
+        inc a
+        and 7
+        ld (ix+3),a
+        ld (ix+4),7
+        or a
+        ret
+.solid: ld a,b
+        add a,6
+        ld b,a
+        ld a,c
+        add a,13
+        ld c,a
+        call tile_at
+        and SOLID                       ; (and no carry)
+        ret
 step:   ld e,(ix+3)
         ld d,0
         ld hl,dyt
@@ -1365,7 +2361,18 @@ shot:   inc (ix+5)
         jp c,.die
         cp 32+WH
         jp nc,.die
-        ld a,(ix+12)
+        ld a,(ix+1)                     ; trees and walls stop it
+        add a,4
+        ld b,a
+        ld a,(ix+2)
+        add a,4
+        ld c,a
+        cp 32
+        jr c,.open
+        call tile_at
+        and TALL
+        jp nz,burst
+.open:  ld a,(ix+12)
         cp K_BOLT
         jp z,bolt
         ld a,(objs+1)                   ; the wizard's box, 6 x 8
@@ -1468,14 +2475,13 @@ bolt:   ld a,(nspr)
         dec hl
         cp 40
         jr nc,.next
-        ld hl,bosshp
-        dec (hl)
-        dec (hl)
-        ld a,(hl)
-        cp 3
-        jr nc,.bh
-        ld (hl),BARN*8-3                ; (test: it starts again)
-.bh:    ld a,$10
+        ld a,(ix+0)
+        cp T_FLAME
+        ld a,2
+        jr nz,$+4
+        ld a,6
+        call bossdmg
+        ld a,$10
         call points
         jp burst
 .troop:
@@ -1498,18 +2504,23 @@ bolt:   ld a,(nspr)
         ld bc,$0202
         jp paint
 .hit:   dec hl
+        ld a,(hl)
+        inc a
+        jr z,.none
         push hl
         pop iy
+        ld a,(iy+12)                    ; a crouched guard: the parapet takes it
+        cp 6
+        jp z,burst
+        ld a,(ix+0)
+        cp T_FLAME
+        jr z,.dead
         dec (iy+11)
-        jr nz,.alive
-        push ix
-        push hl
-        pop ix
-        call respawn
-        pop ix
-        ld a,$50
-        call points
-.alive: jp burst
+        jp nz,burst
+.dead:  call kill
+        jp burst
+.none:  inc hl
+        jr .next
 points: ld hl,score+2                   ; A more, in BCD
         add a,(hl)
         daa
@@ -1601,6 +2612,11 @@ draw_all:
         push hl
         push hl
         pop ix
+        ld a,(ix+0)
+        inc a
+        jr z,.nb
+        ld a,(ix+12)
+        ld (hcut),a
         push ix
         call draw
         pop ix
@@ -1613,16 +2629,44 @@ draw_all:
         ld a,BOSSCOL
         jr nz,$+4
         ld a,$47
+        ld e,a
+        ld a,(frozen)
+        or a
+        ld a,e
+        jr z,$+4
+        ld a,$45
         ld bc,$0700+BOSSW
         call paint
-.nb:
         ENDIF
+.nb:
         pop hl
         ld de,-16
         add hl,de
         pop bc
         djnz .o
-.wiz:   ld ix,objs
+        xor a
+        ld (hcut),a
+.wiz:   ld hl,trect                     ; a tile that changed: both screens copy it
+        ld a,(hl)
+        inc a
+        jr z,.nt
+        ld de,(rnewp)
+        push hl
+        ldi
+        ldi
+        ldi
+        ldi
+        pop hl
+        ld (hl),255
+        ld (rnewp),de
+.nt:    ld a,(twint)
+        ld ix,twin
+        cp 20                           ; it flickers before it goes
+        jr nc,.tw
+        and 2
+        jr z,.ntw
+.tw:    call draw
+.ntw:   ld ix,objs
         ld a,(inv)
         and 2
         call z,draw
@@ -1639,7 +2683,12 @@ draw_all:
 .free:  ld de,16
         add ix,de
         djnz .s
-        ret
+        ld ix,drake
+        ld a,(ix+2)
+        or a
+        ret z
+        jp draw
+hcut:   db 0
 
 draw:   ld l,(ix+0)
         ld h,0
@@ -1652,6 +2701,9 @@ draw:   ld l,(ix+0)
         ld a,(hl)
         call page
         inc l
+        ld a,(hcut)
+        or a
+        jr nz,$+3
         ld a,(hl)
         ld (.h),a
         ld a,l
@@ -1831,7 +2883,8 @@ seg:    ld ixl,a
         jr c,.w2
         cp 7
         jp z,.w7
-        jp .w9
+        jp nc,.w9
+        jp .w4
 .w2:    CELL 0
         CELL 1
         NEXTROW 2
@@ -1852,6 +2905,16 @@ seg:    ld ixl,a
         CELL 1
         NEXTROW 7
         jp nz,.w7
+        ld (savep),bc
+        ret
+
+.w4:
+        DUP 3
+        CELL 0
+        EDUP
+        CELL 1
+        NEXTROW 4
+        jp nz,.w4
         ld (savep),bc
         ret
 
@@ -1891,8 +2954,9 @@ restore_all:
         jr z,.w3
         jr c,.w2
         cp 7
-        jr z,.w7
-        jp .w9
+        jp z,.w7
+        jp nc,.w9
+        jp .w4
 .w2:    ldi
         ldi
         ld a,e
@@ -1927,6 +2991,20 @@ restore_all:
         inc d
         dec ixl
         jr nz,.w7
+        pop hl
+        jp .n
+
+.w4:
+        DUP 4
+        ldi
+        EDUP
+        ld a,e
+        add a,28
+        ld e,a
+        jr nc,$+3
+        inc d
+        dec ixl
+        jr nz,.w4
         pop hl
         jp .n
 
@@ -2041,7 +3119,7 @@ colour_row:                             ; colours of the cell row at CAM + 4
         inc de
         ld (de),a
         dec de
-        set 4,l
+        set 5,l
         ld a,(hl)
         ld hl,clit-cdim
         add hl,de
@@ -2327,7 +3405,7 @@ copy_attrs:
         ld a,(ctop)
         push af
         call crow_addr
-        ld bc,cdim
+        ld bc,(csrc)
         add hl,bc
         pop bc
         ld a,WROWS
@@ -2335,7 +3413,7 @@ copy_attrs:
         push bc
         call .rows
         pop af
-        ld hl,cdim
+        ld hl,(csrc)
         or a
         call nz,.rows
         jr .halo
@@ -2534,9 +3612,9 @@ tilecol: incbin "tilecol12.bin"
 cdim:   ds WROWS*32
 clit:   ds WROWS*32
         IF BOSSID
-save:   ds 9*48+8+6*60+NSHOT*24+64
+save:   ds 9*48+8+5*60+4*7*8+64+NSHOT*28+64
         ELSE
-save:   ds 9*76+NSHOT*24+64
+save:   ds 9*76+4*7*8+64+NSHOT*28+64
         ENDIF
         ALIGN 256
 ring:   ds 32*WH
@@ -2558,5 +3636,8 @@ ring:   ds 32*WH
         PAGE 6
         org $C000
         incbin "bank6.bin"
+        PAGE 7
+        org $DB00
+        incbin "bank7.bin"
         PAGE 0
         SAVESNA SNAFILE,start

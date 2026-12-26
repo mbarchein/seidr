@@ -18,11 +18,15 @@ BARS = tile(lambda x, y: y in (0, 1, 14, 15) or y == 7 or x % 4 in (1, 2) and y 
 CHAIN = P("      ##|     #  #|     #  #|      ##|      ##|     #  #|     #  #|      ##|      ##|     #  #|     #  #|      ##|      ##|    ######|   #  ##  #|    ##  ##")
 TORCH = mir("       #|      ##|     ###|     # #|    ## #|     # #|     ###|    ####|     ###|      ##|      ##|      ##|      ##|     ###|    ####|   #####")
 PILLAR = mir("  ######| #      | ## # # |  ######|   # # #|   # # #|   # # #|   # # #|   # # #|   # # #|   # # #|   # # #|  ######| ## # # | #      | #######")
-BONES = P("||| ##     ##|####   ####| #######|####   ####| ##     ##||       ###|      #####|      # # #|      #####|       # #")
+BONES = P("     ######|    ########|   ##########|   #  ####  #|   #  ####  #|   ####  ####|    ########| ##  # ## #  ##|#### # ## # ####|######    ######|   ####  ####|     ######|   ####  ####|######    ######|####        ####| ##          ##")             # a skull over crossed bones
 HOUSE = tile(lambda x, y: y in (0, 15) or x in (0, 15) or x == y or x == 15 - y or x in (7, 8))
 ROOF = tile(lambda x, y: (x + (4 if (y // 4) % 2 else 0)) % 8 == 0 or y % 4 == 3)
-THATCH = tile(lambda x, y: (x * 5 + y * 3) % 8 == 0 or y % 8 == 7)
-BLAZE = P("      #|     ##    #|  #  ##   ##|  ## ### ##  #| ### ######  #| ## ### #### ##|###  ##  ## ###|## # #  # # ###|## ## ## ##  ##|#  # ### ##  ##|#   ##  # #  ##|##  #      # ##|##   #    #  ##| ##   #  #  ##|  ###    ####|    ########")
+BLAZE = P("       #|       ##|   #   ##    #|   #  ####   #|  ##  # ##  ##|  ### # ### ###| ## ### ##### #| #  ## # ### ##| ##  # #  #  ##|  ##   ##   ##|  ### #### ###|   ##########|##    ####    ##|#####      #####|  #### ## ####|     ######")
+# the houses of the village: ridge on fire, straw, wall with fire in the window, door
+RIDGE = P("    #      #|    ##     #| #   ##   ##  #| ##  ### ###  #| ### # # ### ##|## ### ## #### #|##  ##  #  ## ##|### #  ### #  ##| ### ##### # ###|###### ####### #|# #### ## #####|### ## ## ## ###| ## #### ### ###|###  ###  ## ##| ### # ## ##  ##|  #  #  #  #  #")
+STRAW = P("################|### ######## ###|### #### ### ###|###### # #######|# #### ##### ###|# ## ####### ##| ### ## # ### ##| #   #  #  #  #|################|##### ##### ####|## ## ##### ## #|## ######## ## #|##### ## #######| #### ## ### ##| # ##  # ##  ##|    #     #   #")
+WINDOW = P("################|##            ##|### ######## ###|# ###      ### #|#  ##  #   ##  #|#   #  ##  #   #|#   # ###  #   #|#   # # ## #   #|#   ### ## #   #|#   ########   #|#  ##########  #|# ##        ## #|###          ###|################|# ### ### ### ##|################")
+DOOR = P("################|#              #|#   ########   #|#  ##########  #|#  ## # ## ##  #|#  ## # ## ##  #|#  ## # ## ##  #|#  ## # ## ##  #|#  ## # #  ##  #|#  ## # #  ##  #|#  ## # ## ##  #|#  ## # ## ##  #|#  ## # ## ##  #|#  ## # ## ##  #|#  ##########  #|################")
 WELL = mir("     ###|   ##   |  #  ###| #  #   | # #   #| # # ###| # # ####| # # ####|  #  ###|  ##    |  # ####|  #  #  |  # ####|  ##  # |   #####|     ###")
 FENCE = P("||  #   #   #   #| ### ### ### ##| # # # # # # # #|################|# # # # # # # #|# # # # # # # #|# # # # # # # #|################|# # # # # # # #|# # # # # # # #|# # # # # # # #|### ### ### ###")
 STUMP = P("     #    #|  #  ##  ##|  ## # ##|   ###  # ##|     ## ###|      ###|      ##|      ##|     ###|     # #|     # ##|     #  #|    ##  #|    #   ##|   ## #  ##|  ##  ##  ###")
@@ -70,11 +74,19 @@ def dungeon(m, r, y0):                                    # cells with bars to b
         rect(m, x0, y0 + 5, x0 + 3, y0 + 6, 6); m[y0 + 3][x0 + 1] = 11
     m[y0 + 7][3] = m[y0 + 7][12] = 10
     if r.random() < .5: m[y0 + 6][6] = m[y0 + 6][9] = 3
+def house(m, x0, y0): rect(m, x0, y0 + 1, x0 + 3, y0 + 2, 7); rect(m, x0, y0 + 2, x0 + 3, y0 + 3, 9); rect(m, x0, y0 + 3, x0 + 3, y0 + 4, 6); m[y0 + 3][x0 + 1] = 1
+def ruins(m):
+    """No halves of houses: what a parapet or the arena has cut is taken away."""
+    for y0 in range(0, ROWS, 8):
+        for side in (range(1, 5), range(11, 15)):
+            cells = [(y, x) for y in range(y0 + 1, y0 + 4) for x in side if m[y][x] in (1, 6, 7, 9)]
+            if len(cells) < 9:
+                for y, x in cells: m[y][x] = 0
 def village(m, r, y0):
     for y in range(y0, y0 + 8):
         for x in range(16): m[y][x] = 2 if x in (0, 15) and y % 3 else 12 if r.random() < .12 else 0
     for x0 in ((1, 11), (1, 12), (2, 12))[r.randrange(3)]:
-        rect(m, x0, y0 + 1, x0 + 3, y0 + 3, 9); rect(m, x0, y0 + 3, x0 + 3, y0 + 4, 6); m[y0 + 1][x0 + r.randrange(3)] = 8; m[y0 + 4][x0 + 1] = 5
+        r.randrange(3); house(m, x0, y0); m[y0 + 4][x0 + 1] = 5
     m[y0 + 6][r.randrange(3, 13)] = (3, 10, 8)[r.randrange(3)]
     if r.random() < .5: rect(m, 1, y0 + 7, 5, y0 + 8, 11)
 def woods(m, r, y0):
@@ -134,7 +146,7 @@ def citadel(m, r, y0):
 STAGES = [
  ("THE DUNGEONS", "GARMR", t((BLANK, CYA, 0), (DUST, CYA, 0), (BARS, CYA, ST), (PILLAR, WHI, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (BRICK, MAG, ST), (SLAB, CYA, 0), (WATER, BLU, S1), (BLOCK, MAG, ST), (TORCH, YEL, S1), (CHAIN, CYA, 0), (CRACK, CYA, 0)),
   dungeon, [1, 1, 1, 2, 1, 1, 2, 1], (1, 2), 2, 18, 24, -1, 400, 1),
- ("THE BURNING VILLAGE", "STARKADR", t((BLANK, YEL, 0), (DUST, YEL, 0), (STUMP, YEL, ST), (WELL, CYA, S1), (CIRCLE, RED, 0), (BONES, WHI, 0), (HOUSE, YEL, ST), (TUFT, GRN, 0), (BLAZE, RED, S1), (THATCH, RED, ST), (BARREL, YEL, S1), (FENCE, YEL, S1), (EMBER, RED, 0)),
+ ("THE BURNING VILLAGE", "STARKADR", t((BLANK, YEL, 0), (DOOR, YEL, ST), (STUMP, YEL, ST), (WELL, CYA, S1), (CIRCLE, RED, 0), (BONES, WHI, 0), (WINDOW, YEL, ST), (RIDGE, RED, ST), (BLAZE, RED, S1), (STRAW, YEL, ST), (BARREL, YEL, S1), (FENCE, YEL, S1), (EMBER, RED, 0)),
   village, [1, 1, 2, 4, 1, 2, 1, 4], (1, 2, 2), 3, 17, 17, -1, 440, 2),
  ("THE COVEN WOODS", "JULEBUKK", t((BLANK, GRN, 0), (TUFT, GRN, 0), (S.FIR, GRN, ST), (MENHIR, CYA, ST), (CIRCLE, RED, 0), (S.SKULL, WHI, 0), (BRICK, MAG, ST), (DUST, GRN, 0), (WATER, BLU, S1), (S.RUNE, CYA, ST), (POLE, WHI, S1), (BONES, WHI, 0), (MUSH, MAG, 0)),
   woods, [3, 1, 2, 1, 3, 1, 2, 3], (3, 2, 1), 3, 16, 12, 0, 410, 3),
@@ -196,14 +208,17 @@ def level(k):
         for x in range(4, 12):
             if props(k)[m[y][x]] & SOLID: m[y][x] = 0
     m[4][7] = m[4][8] = 4
-    posts = feature(m, k); assert reach(m, k), f"stage {k + 1} has no safe way up"
+    posts = feature(m, k)
+    if k == 1: ruins(m)
+    assert reach(m, k), f"stage {k + 1} has no safe way up"
     return bytes(v for row in m for v in row), bytes(posts)
 def bits(p): return bytes(sum(b << (7 - i) for i, b in enumerate(row[a:a + 8])) for row in p for a in (0, 8))
 def tiles(k): return b"".join(bits(p) for p, _, _ in STAGES[k][2])
 def fixed(): return b"".join(bits(e[1]) for e in EXTRA)
+FIRE = (BLAZE, RIDGE, STRAW, WINDOW, DOOR)                        # what burns keeps its colour out of the light
 def colours(k):
     """13 dim, 13 lit, 13 properties."""
-    s = STAGES[k][2]; return bytes([c if not p else DIM[c] for _, c, p in s] + [64 | c for _, c, _ in s] + [p for _, _, p in s])
+    s = STAGES[k][2]; return bytes([c if not p or any(q is f for f in FIRE) else DIM[c] for q, c, p in s] + [64 | c for _, c, _ in s] + [p for _, _, p in s])
 if __name__ == "__main__":
     import sys, zlib
     for k in range(8): m, g = level(k); print(k + 1, STAGES[k][0], "guards", sum(v != 255 for v in g), "packs to about", len(zlib.compress(m + g + tiles(k) + colours(k), 9)))

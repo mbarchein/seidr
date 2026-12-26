@@ -1,541 +1,414 @@
 #!/usr/bin/env python3
-"""Artwork of the engine test: tiles, sprites, panels -> build/gen/*.bin, *.inc.
-
-Sprites are ASCII: '#' ink, 'o' black inside, ' ' transparent; a black outline
-is added. A picture whose rows are half as wide as declared is mirrored.
+"""Artwork: 12 x 16 figures in eight directions with
+three frames (stand, left step, right step), HUD in a 3 x 5 font.
+art.py OUT ROWS SCENE HUD   (OUT/*.bin, *.inc).
+Directions: 0 north, clockwise. 5-7 are 3-1 mirrored.
 """
-import os, random, sys
+import math, os, random, runpy, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
 
-OUT = sys.argv[1]; COLS = int(sys.argv[2])
-os.makedirs(OUT, exist_ok=True)
+FONT = {k: [int(c) for c in v] for k, v in dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", (
+ "25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755 65555 25552 65644 25563 65655 34216 72222 "
+ "55557 55552 55775 55255 55222 71247 75557 26227 71747 71717 55711 74717 74757 71122 75757 75717").split())).items()}
+FONT.update({" ": [0] * 5, "-": [0, 0, 7, 0, 0], ".": [0, 0, 0, 0, 2], "/": [1, 1, 2, 4, 4], "x": [0, 5, 2, 5, 0], ":": [0, 2, 0, 2, 0]})
 
-def mirror(rows): return [r.ljust(8)[:8] + r.ljust(8)[:8][::-1] for r in rows]
+class Pic:
+    def __init__(s, w, h): s.w, s.h, s.c = w, h, [[" "] * w for _ in range(h)]
+    def put(s, x, y, ch="#"):
+        x, y = math.floor(x + .5), math.floor(y + .5)
+        if 0 <= x < s.w and 0 <= y < s.h: s.c[y][x] = ch
+    def line(s, x0, y0, x1, y1, ch="#", w=1):
+        n = max(1, math.ceil(max(abs(x1 - x0), abs(y1 - y0))))
+        for i in range(n + 1):
+            for a in range(w): s.put(x0 + (x1 - x0) * i / n + a, y0 + (y1 - y0) * i / n, ch)
+    def ell(s, cx, cy, rx, ry, ch="#", a=0.0):
+        for y in range(s.h):
+            for x in range(s.w):
+                dx, dy = x - cx, y - cy; u, v = dx * math.cos(a) + dy * math.sin(a), dy * math.cos(a) - dx * math.sin(a)
+                if (u / rx) ** 2 + (v / ry) ** 2 <= 1: s.c[y][x] = ch
+    def ascii(s, x, y, rows):
+        for j, r in enumerate(rows):
+            for i, ch in enumerate(r):
+                if ch != " ": s.put(x + i, y + j, " " if ch == "." else ch)
+    def rows(s): return ["".join(r) for r in s.c]
+def flip(p): return [r[::-1] for r in p]
+def T(s): return [r for r in s.split("|")]
 
-def over(rows, extra):
-    """Paint the strings of extra {row: (column, text)} over the rows."""
-    rows = [list(r) for r in rows]
-    for y, items in extra.items():
-        for x, s in (items if isinstance(items, list) else [items]):
-            for i, ch in enumerate(s):
-                if ch != " ": rows[y][x + i] = " " if ch == "." else ch
-    return ["".join(r) for r in rows]
+# heads: 6 rows, 8 columns, views 0 N, 1 NE, 2 E, 3 SE, 4 S
+HOOD = [T("   ##|  ####| ######| ##o###| ###o##|  ####"), T("  ##|  ####| ######| #####o| ######|  ####"), T("  ##|  #####| ######| ###ooo| ###o#o|  ##ooo"),
+        T("   ##|  ####| ######| ##oooo| ##o#o#|  ##oo"), T("   ##|  ####| ######| #oooo#| #o##o#|  #oo#")]
+HELM = [T("|  ####| ######| ######| oooooo|  ####"), T("|  ####| ######| #####o| ooooo#|  ####"), T("|  ####| ######| #ooooo|  o###o|  ####"),
+        T("|  ####| ######| oooooo| o##o#o|  ####"), T("|  ####| ######| oooooo| #o##o#|  ####")]
+COWL = [T("|  ####| ######| ######| ######|  o##o"), T("|  ####| ######| #####o| ####oo|  o##o"), T("|  ####| #####| ###ooo| ##oo#o|  o#oo"),
+        T("|  ####| ######| ##oooo| #oo#o#|  o##o"), T("|  ####| ######| #oooo#| #o##o#|  o##o")]
+HORN = [T("#  ##  #|## ## ##| ######|  ####|  ####|  o##o"), T("#  ##  #|## ## ##| ######|  ###o|  ###o|  o##o"), T(" # ##  #| ##### #|  ######|  ##ooo|  ##o#o|  o##o"),
+        T("#  ##  #|## ## ##| ######|  #oooo|  #o#o#|  o##o"), T("#  ##  #|## ## ##| ######| #oooo#| #o##o#|  o##o")]
+# bodies: rows 6-10
+BODY = [T("  ########|  #o####o#|  #o####o#|   #oooo#|   ######"), T("  #######|  #o####o#|  #o####o#|   #oooo#|   ######"), T("   ######|   ##oo##|   ##oo##|   #oooo#|   #####"),
+        T("   #######|  #o####o#|  #o####o#|   #oooo#|   ######"), T("  ########|  #o####o#|  #o####o#|   #oooo#|   ######")]
+SLIM = [T("   ######|   ######|   #oo###|    oooo|    ####"), T("   ######|   ######|   #oo###|    oooo|    ####"), T("    ###|    ####|    ####|    ooo|    ###"),
+        T("   ######|   ######|   ###oo#|    oooo|    ####"), T("   ######|   ######|   ##oo##|    oooo|    ####")]
+# legs: rows 11-15, [view group][frame]; N and S march, sides stride
+LV = [T("   ##  ##|   ##  ##|   ##  ##|   ##  ##|   ##  ##"), T("   ##  ##|   ##  ##|   ##  oo|   ##|   ##"), T("   ##  ##|   ##  ##|   oo  ##|       ##|       ##")]
+LE = [T("    ####|    ####|    ####|    ###|    ####"), T("    ####|   ### ##|  ##   ##|  #     ##|  ##    ##"), T("    ####|    ####|    #o##|    #o ##|   ## ")]
+LD = [T("    ## ##|    ## ##|    ## ##|    ## ##|    ## ###"), T("    #####|   ##  ##|  ##    ##|  ##    ###|   #"), T("    #####|    ## ##|    ## ##|    ###|     ###")]
+RV = [T("   ######|   ##o###|  ###o####|  ########|   ##  ##"), T("   ######|  ##o####|  ##o#####|  #######|   ##"), T("   ######|   ####o##|  #####o##|   #######|       ##")]
+RE = [T("   #####|   ##o##|   ##o###|  #######|    ## ##"), T("   #####|   ##o###|  ##o#####|  #########|  ##    ##"), T("   #####|   ###o#|   ###o##|   ######|     ###")]
+V = [(0, -1), (.7, -.7), (1, 0), (.7, .7), (0, 1)]
 
-# 16 x 16: the renegade, hood and cloak, staff in the right hand
-WIZARD = mirror("""
-       #
-      ##
-     ###
-     #oo
-     #o#
-     #oo
-    ##oo
-   ###o#
-   # ###
-   # ooo
-     ###
-    ##o#
-    ##o#
-    #o##
-   ##o##
-   ## ##""".split("\n")[1:])
-WIZARD = over(WIZARD, {0: (12, " # "), 1: (12, "###"), 2: (12, " # "), **{y: (12, " # ") for y in range(3, 16)}, 8: (12, "## ")})
+def human(kind, view, f):
+    p = Pic(12, 16); robe = kind in ("wizard", "mage"); bob = 1 if f and not robe else 0; sw = (0, 1, -1)[f]
+    dx, dy = V[view]; behind = view in (0, 1)
+    def layer(draw):
+        """Draw apart, then lay it over with a black gap around it."""
+        q = Pic(12, 16); draw(q)
+        for y in range(16):
+            for x in range(12):
+                if q.c[y][x] != " ":
+                    for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        if 0 <= x + a < 12 and 0 <= y + b < 16 and q.c[y + b][x + a] == " " and p.c[y + b][x + a] == "#": p.c[y + b][x + a] = "o"
+        for y in range(16):
+            for x in range(12):
+                if q.c[y][x] != " ": p.c[y][x] = q.c[y][x]
+    def weapon(q):
+        if robe:
+            x = (1, 10, 10, 10, 10)[view]
+            q.line(x, 3 + sw, x, 14 + min(0, sw)); q.ascii(x - 1, sw + 1, T(" #|#o#| #") if kind == "wizard" else T("# #|###| #"))
+        elif kind == "infantry":                                # a spear along the heading
+            if view == 0: q.line(10, 1 + sw, 10, 12 + sw); q.ascii(9, 2 + sw, T("###"))
+            elif view == 4: q.line(10, 5 + sw, 10, 15); q.ascii(9, 13 + min(0, sw), T("###"))
+            elif view == 2: q.line(2 + sw, 9, 11, 9); q.ascii(9, 8, T(" #|  |# ")); q.put(9, 8); q.put(9, 10)
+            elif view == 1: q.line(6, 11, 11, 4 + sw); q.ascii(9, 4 + sw, T("###|  #|  #"))
+            else: q.line(6, 6, 11, 13 + sw); q.ascii(9, 12 + sw, T("  #|  #|###"))
+        else:                                                   # a bow across the heading
+            if view == 0: q.ascii(1, 5 + sw, T("  ######| ##    ##| #      #")); q.line(5, 3 + sw, 5, 8 + sw)
+            elif view == 4: q.ascii(1, 9 + sw, T(" #      #| ##    ##|  ######")); q.line(5, 9 + sw, 5, 13 + sw)
+            elif view == 2: q.ascii(8, 3 + sw, T("#| ##|  #|  #|  #|  #|  #|  #| ##|#")); q.line(6, 7 + sw, 11, 7 + sw)
+            elif view == 1: q.ascii(6, 3 + sw, T(" ####|    ##|     #|     #|     #")); q.line(6, 9 + sw, 11, 4 + sw)
+            else: q.ascii(6, 8 + sw, T("     #|     #|     #|    ##| ####")); q.line(6, 7 + sw, 10, 11 + sw)
+    if behind and robe: layer(weapon)
+    legs = (RV if robe else LV) if view in (0, 4) else RE if robe else LE if view == 2 else LD
+    p.ascii(0, 11, legs[f]); p.ascii(0, 6, (BODY if robe else SLIM)[view])
+    p.ascii(2, bob, {"wizard": HOOD, "infantry": HELM, "archer": COWL, "mage": HORN}[kind][view])
+    if kind == "infantry":
+        s = [(0, T("##|#o|#o|##")), (0, T("##|#o|#o|##")), (4, T(" ##|#oo#|#oo#| ##")), (0, T(" ##|#oo#|#oo#| ##")), (0, T(" ##|#oo#|#oo#| ##"))][view]
+        if view == 2: layer(weapon); layer(lambda q: q.ascii(s[0], 7, s[1]))
+        else: layer(lambda q: q.ascii(s[0], 7, s[1])); layer(weapon)
+    elif kind == "archer": layer(weapon)
+    if kind == "mage":
+        for y in (7, 9, 12): p.put(5 + (view == 2), y, "o"); p.put(6, y + 1, "o")
+    if robe and not behind: layer(weapon)
+    return p.rows()
 
-# infantry: helmet, round shield on the left, spear on the right
-INFANTRY = mirror("""
+def horse(view, f):
+    p = Pic(16, 24); dx, dy = V[view]; g = (0, 1, -1)[f]; cx, cy = 7.5, 14.5
+    lx, ly = dx * 4.5, dy * 3                              # half length of the body on screen
+    for i, (s, q) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        ox, oy = cx + s * lx - q * dy * 2.6, cy + s * ly + q * dx * .8
+        st = g * (1 if (i in (0, 3)) else -1) * 2.4
+        p.line(ox, oy, ox + dx * st, 22 + s * dy * 1.2 + (dy * st if dx == 0 else 0) - (1 if st > 0 else 0), "#", 2 if view in (0, 4) else 1)
+    p.ell(cx, cy, 5.6 if dx else 3.4, 3.2 if dx else 5, "#")
+    if view in (2, 3):
+        p.line(cx + 4, 12 + dy, 13, 7 + dy * 5, "#", 2); p.ascii(12, round(6 + dy * 5), T("##|#o##|####"))
+        p.line(1, 13, 0, 18 + g); p.line(5, 17, 10, 17, "o")
+    if view == 4: p.ascii(3, 11 + (f == 1), T(" o#oo#o| o####o| o#oo#o|o#o##o#o|o######o| o####o| o#oo#o|  o##o")); p.line(2, 14, 2, 19); p.line(13, 14, 13, 19)
+    if view == 1: p.line(cx + 3, 11, 12, 5, "#", 2); p.ascii(11, 4, T("##| ###")); p.line(2, 16, 1, 21 + g)
+    if view == 0: p.line(7, 16, 7 + g, 22, "#", 2); p.line(5, 13, 5, 18, "o"); p.line(10, 13, 10, 18, "o")
+    y0 = 1 + (1 if f else 0)
+    p.ascii(3, y0 + 5, T(" ######| #o##o#| #o##o#|  oooo|  ####"))
+    p.ascii(4, y0 - 1, HELM[view][:6])
+    hx, hy = 10, y0 + 8
+    if view == 0: hx = 13
+    if view == 4: hx = 13
+    p.line(hx - dx * 6, hy - dy * 4, hx + dx * 5, hy + dy * 8 if view != 0 else 0)
+    return p.rows()
 
-      ##
-     ###
-     ###
-     #oo
-     ##o
-      ##
-    ## #
-    ###o
-    # ##
-      oo
-     ###
-     ## 
-     ## 
-     #o 
-    ### """.split("\n")[1:])
-INFANTRY = over(INFANTRY, {0: (13, "#"), 1: (12, "###"), **{y: (13, "#") for y in range(2, 14)}, 8: (12, "##"),
-    7: (1, " ### "), 9: (1, "#o#o#"), 10: (1, "#ooo#"), 11: (1, " ### ")})
-INFANTRY = over(INFANTRY, {8: (1, "#ooo#")})
+def catapult(view, f):
+    p = Pic(20, 20); dx, dy = V[view]; n = (-dy, dx); c = 9.5
+    pt = lambda u, v: (c + dx * u + n[0] * v, c + dy * u + n[1] * v)
+    for v in (-4.2, 4.2): p.line(*pt(-6.5, v), *pt(6.5, v)); p.line(*pt(-6.5, v * .8), *pt(6.5, v * .8))
+    for u in (-5.5, 0, 6): p.line(*pt(u, -4.2), *pt(u, 4.2))
+    for u in (-5, 5):                                          # wheels: a tread that turns
+        for v in (-6.8, 6.8):
+            for k in range(-3, 4):
+                p.put(*pt(u + k, v), "o" if (k + f) % 3 == 0 else "#"); p.put(*pt(u + k, v * 1.16), "#"); p.put(*pt(u + k, v * 1.3), "#" if abs(k) < 3 else " ")
+    arm = (6.5, 4, 1.5)[f]
+    for w in (-.6, .4): p.line(*pt(-4.5, w), *pt(arm, w))
+    q = pt(arm, 0); p.ell(*q, 3.2, 3.2); p.ell(*q, 1.9, 1.9, "o"); p.ell(*q, .9, .9)
+    return p.rows()
 
-# archer: hood, longbow on the left with the arrow nocked
-ARCHER = mirror("""
+def dragon(f):
+    """Seen from above, 48 x 32, flying north; the wings beat."""
+    p = Pic(48, 32); tip, drop = ((2, 10), (6, 17), (4, 4))[f]
+    def tri(a, b, c, ch="#"):
+        for y in range(32):
+            for x in range(48):
+                d = [(b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]), (c[0] - b[0]) * (y - b[1]) - (c[1] - b[1]) * (x - b[0]), (a[0] - c[0]) * (y - c[1]) - (a[1] - c[1]) * (x - c[0])]
+                if all(v >= 0 for v in d) or all(v <= 0 for v in d): p.c[y][x] = ch
+    el = (13, drop - 3)
+    for a, b in ((tip, 8 + drop), (10, 11 + drop), (17, 24)): tri((22, 11), el, (a, min(29, b if a != tip else drop + 4)))
+    tri(el, (tip, drop + 4), (10, min(28, 11 + drop))); tri(el, (10, min(28, 11 + drop)), (17, 23)); tri(el, (17, 23), (22, 11))
+    for q in ((tip, drop + 4), (10, min(28, 11 + drop)), (17, 23)): p.line(*el, *q, "o")
+    p.line(22, 11, *el, "#", 2)
+    for y in range(8, 24): 
+        w = 3 - abs(y - 14) / 5
+        for x in range(24): 
+            if 23.5 - x <= w: p.c[y][x] = "#"
+    for y in range(22, 32): p.c[y][23] = "#"; p.c[y][22] = "#" if y < 27 else " "
+    p.line(20, 31, 23, 28)
+    for y, w in ((0, 1), (1, 2), (2, 3), (3, 3), (4, 3), (5, 2), (6, 2), (7, 2)):
+        for x in range(24 - w, 24): p.c[y][x] = "#"
+    p.line(20, 3, 18, 7); p.line(21, 4, 19, 8); p.c[3][21] = "o"
+    for y in range(9, 23, 3): p.c[y][23] = "o"
+    for row in p.c:
+        for x in range(24): row[47 - x] = row[x]
+    return p.rows()
+def cloud(f):
+    p = Pic(12, 16)
+    for k, (x, y, rr) in enumerate(((3.5, 5, 3.4), (8, 4.5, 3.4), (5.5, 9, 4.4), (8.5, 11, 3), (3, 11.5, 2.8))):
+        a = f * 2.1 + k; p.ell(x + math.cos(a) * .9, y + math.sin(a) * .9, rr, rr)
+    for y in range(16):
+        for x in range(12):
+            if p.c[y][x] == "#" and ((x * 3 + y * 5 + f * 4) % 7 < 2 or (x + y + f) % 4 == 0): p.c[y][x] = "o"
+    return p.rows()
 
-       #
-      ##
-     ###
-     #oo
-     ##o
-      ##
-     ###
-     ###
-     # #
-      oo
-     ###
-     # #
-      ##
-      #o
-     ###""".split("\n")[1:])
-ARCHER = over(ARCHER, {2: (2, "##"), 3: (1, "#"), 4: (1, "#"), 5: (0, "#"), 6: (0, "#"), 7: (0, "######"), 8: (0, "#"), 9: (0, "#"), 10: (1, "#"), 11: (1, "#"), 12: (2, "##")})
-ARCHER = over(ARCHER, {6: (11, "# #"), 7: (11, "###"), 8: (11, "##")})
+def bolt(view, f):
+    p = Pic(8, 8); dx, dy = V[view]; c = 3.5
+    p.ell(c + dx * 1.4, c + dy * 1.4, 2.2, 2.2); p.put(c + dx * 1.4, c + dy * 1.4, "o")
+    for k in range(5): p.put(c - dx * (1 + k * .8) + dy * ((k + f) % 3 - 1) * .8, c - dy * (1 + k * .8) + dx * ((k + f) % 3 - 1) * .8)
+    return p.rows()
 
-# rival mage: antlers, long robe with a rune
-MAGE = mirror("""
-   #  #
-   ## #
-    ###
-     ##
-     ###
-     #oo
-     ##o
-    ###o
-   ###oo
-  ## #o#
-  #  #oo
-     ##o
-    ##o#
-    ##oo
-    ##o#
-   #####""".split("\n")[1:])
+def eight(fn): 
+    v = [[fn(i, f) for f in range(3)] for i in range(5)]
+    return v + [[flip(p) for p in v[i]] for i in (3, 2, 1)]
 
-# 16 x 24: rider and horse seen from the front, lance on the right
-HORSE = mirror("""
-
-      ##
-     ###
-     ###
-     #oo
-     ##o
-      ##
-    ## #
-    ###o
-    # ##
-     ###
-   # ooo
-  ##o###
-  ###o##
-  ##o#o#
-  ##o###
-  ###o##
-   ##oo#
-   ## ##
-   ##  #
-   #   
-   #   
-   o   
-  ##   """.split("\n")[1:])
-HORSE = over(HORSE, {0: (13, "#"), 1: (12, "###"), **{y: (13, "#") for y in range(2, 12)}, 8: (12, "##")})
-
-# 48 x 48: the goat; 32 x 40: the radiant child (halo, folded hands)
-def goat():
-    h = """
-    ####
-  ###oo##
- ##ooooo##
- #ooo##oo##
-##oo####oo#
-#oo##  #oo##
-#oo#   ##oo#
-#oo#    #oo#
-#oo##   #ooo#
-##oo#   ##oo#
- #oo##   #oo##
- ##oo##  #ooo#
-  #ooo#  ##oo##
-  ##oo##  #ooo#
-   ##oo## #ooo##
-    ##oo###oooo####
-     ##oo##ooo#####
-      ##o##oo######
-  ###  ###########o
- #######o########o#
-##ooo####o######o##
- ##oooo##ooo####o##
-  ###oo##oooo###o##
-    ####o#oo#o##o##
-      ##o##ooo#####
-       #oo#oo#o####
-       ##o#######o#
-        #oo#####oo#
-        ##o####oo##
-         #o####o###
-         ##o###o###
-          #o###o###
-          ##o##o###
-           #o##o##o
-           #o##o#oo
-           ##o###oo
-            #o####o
-            ##o###o
-             #oo###
-             ##oo#o
-              ##ooo
-              ####o
-               ####
-               #o##
-               ##o#
-                ###
-                 ##
-                  #""".split("\n")[1:]
-    out = []
-    for i, r in enumerate(h):
-        r = (" " * 5 + r).ljust(24)[:24]; out.append(r + r[::-1])
+def boss_frames(name, base):
+    """Three frames of a 48-pixel boss: jaw, chewing or rays."""
+    h = 48; base = (base + [" " * 48] * h)[:h]; out = [base]
+    for f in (1, 2):
+        if name == "boss": out.append((base[:29] + [base[29]] * (2 * f) + base[29:])[:h])                 # jaw drops
+        elif name == "goat": out.append(([" " * 48] * 1 + base[:27] + [r[f % 2 * 2:] + " " * (f % 2 * 2) if f == 1 else "  " + r[:-2] for r in base[28:]] + [" " * 48])[:h])
+        else:
+            rows = [list(r) for r in base]
+            for y in range(48):
+                for x in range(48):
+                    d = math.hypot(x - 23.5, y - 15.5); a = (math.degrees(math.atan2(y - 15.5, x - 23.5)) + f * 10) % 30
+                    if d > 14.6 and y < 30 and (y < 21 or abs(x - 23.5) > 11): rows[y][x] = "#" if 15.5 < d < 20 + f and (a < 5 or a > 25) else " "
+            out.append(["".join(r) for r in rows])
     return out
 
-def child():
-    import math
-    c = [[" "] * 48 for _ in range(48)]
-    cx, cy = 23.5, 15.5
-    for y in range(48):
-        for x in range(48):
-            d = math.hypot(x - cx, y - cy); a = math.degrees(math.atan2(y - cy, x - cx)) % 30
-            if 12.4 < d < 14.2: c[y][x] = "#"
-            elif d <= 12.4: c[y][x] = "o"
-            elif 15.5 < d < (22 if a < 30 else 0) and (a < 5 or a > 25) and y < 30: c[y][x] = "#"
-    body = """
-        #######
-      ###oo#o##
-     ##oo#oo#oo
-     #oo#oo#o##
-     #o#oo#####
-     #oo#######
-     #o##ooo###
-     #o#oo#oo##
-     #o##ooo###
-     #o########
-     #oo#######
-      #o#######
-      #oo###oo#
-       #oo####o
-        ##oo###
-          #oooo
-       #####o##
-      ########o
-     #####o####
-     ####oo##oo
-    #####o##o##
-    ####oo#o###
-    ####o##o#o#
-    ####o##o#o#
-    #####o#o#o#
-     #####o##o#
-     ######o###
-     ###o#####o
-     ###o####o#
-     ###o##o###
-    ####o##o###
-    ###oo##o###
-    ###o###o###
-    ###o##oo###
-   ####o##o####
-   ########o###
-     oo#o##oo##
-        ##  ###
-       ###  ###""".split("\n")[1:]
-    for i, r in enumerate(body):
-        r = r.ljust(15)[:15]; r = r[:0] + r
-        full = r + r[::-1]
-        for x, ch in enumerate(full):
-            if ch != " " and 6 + i < 48: c[6 + i][9 + x] = ch
-    return ["".join(r) for r in c]
+def shot(kind):
+    """What is thrown, 8 x 8 (the burst 12 x 16): [direction][frame]."""
+    def pic(d, f):
+        dx, dy = [(0, -1), (.7, -.7), (1, 0), (.7, .7), (0, 1), (-.7, .7), (-1, 0), (-.7, -.7)][d]; p = Pic(8, 8); c = 3.5
+        L = lambda a, b, u, v, ch="#": p.line(c + dx * a - dy * b, c + dy * a + dx * b, c + dx * u - dy * v, c + dy * u + dx * v, ch)
+        if kind == "arrow": L(-4, 0, 4, 0); L(3.6, 0, 1.6, 2); L(3.6, 0, 1.6, -2)
+        elif kind == "spear": L(-4, 0, 4, 0); L(-4, 1, 1, 1); L(3.5, 0, .6, 2.4); L(.6, 2.4, .6, -2.4); L(.6, -2.4, 3.5, 0)
+        elif kind == "axe":
+            p.ascii(0, 0, [T("  ####|  ####|   ##|   ##|   ##|   ##|  ####|  ####"), T("    ##|   ####|   ####|  #####| #####|####|####| ##"),
+                           T("|##    ##|##    ##|########|########|##    ##|##    ##"), T(" ##|####|####| #####|  #####|   ####|   ####|    ##")][d % 4])
+        elif kind == "hammer":
+            h = T(" ######| ######| ######|   ##|   ##|   ##|   ##|   ##")
+            h = [x.ljust(8) for x in h]
+            for _ in range(d // 2): h = ["".join(h[7 - y][x] for y in range(8)) for x in range(8)]
+            return h
+        elif kind == "orb": p.ell(c, c, 4, 4); p.ell(c, c, 2.6, 2.6, "o"); p.ell(c, c, 1 + (f == 1) * .7, 1 + (f == 1) * .7)
+        elif kind == "boulder": p.ell(c, c, 4, 4); p.put(2 + f, 2, "o"); p.put(5, 4 + (f == 1), "o"); p.put(3, 5 - (f == 2), "o")
+        elif kind == "flame": p.ascii(0, 0, [T("   #|  ##|  ### #| ######| ##o###|##oo###|##oo##| ####"), T("    #|   ##|# ###| #####| ###o##| ##oo###| ##oo##|  ####"), T("  #|  ##|  ####|  ####| ##o###| #ooo##| ##o##|  ###")][f])
+        elif kind == "venom": p.ascii(0, 0, [T("   #|   ##|  ####| ##o###| #o####| ######|  ####"), T("|   ##|  ####| ######| #o####| ##o###|  ####|   ##"), T("   ##|  ####|  ####| ##o###| #o####|  ####|   #")][f])
+        elif kind == "star": p.ascii(0, 0, [T("   ##|   ##|  ####|########|########|  ####|   ##|   ##"), T("##    ##|### ####| ######|  ####|  ####| ######|###  ###|##    ##"), T("   ##| # ## #|  ####|########|########|  ####| # ## #|   ##")][f])
+        elif kind == "marker": p.ascii(0, 0, [T("##    ##|#      #||   ##|   ##||#      #|##    ##"), T("| ##  ##| #    #|   ##|   ##| #    #| ##  ##"), T("| ##  ##| #    #|   ##|   ##| #    #| ##  ##")][f])
+        else:
+            p = Pic(12, 16); a = (3, 5, 6)[f]
+            for k in range(8):
+                u, v = math.cos(k * .785 + f * .3), math.sin(k * .785 + f * .3); p.line(5.5 + u * a * .4, 7.5 + v * a * .4, 5.5 + u * a, 7.5 + v * a * 1.2)
+            if f < 2: p.ell(5.5, 7.5, 2.6, 2.6); p.ell(5.5, 7.5, 1.2, 1.2, "o")
+        return p.rows()
+    v = [[pic(d, f) for f in range(3)] for d in range(8)]
+    return v
 
-def blank(w, h): return [[" "] * w for _ in range(h)]
-def rows(c): return ["".join(r) for r in c]
+SHOTS = ["arrow", "spear", "axe", "orb", "boulder", "flame", "venom", "star", "hammer", "puff", "marker"]
+SPRITES = {k: eight(lambda v, f, k=k: human(k, v, f)) for k in ("wizard", "infantry", "archer", "mage")}
+SPRITES["horse"] = eight(horse); SPRITES["catapult"] = eight(catapult); SPRITES["bolt"] = eight(bolt)
+SPRITES.update({k: shot(k) for k in SHOTS})
+SPRITES["cloud"] = [[cloud(f) for f in range(3)]] * 8; SPRITES["dragon"] = [[dragon(f) for f in range(3)]] * 8
+ORDER = ["wizard", "infantry", "archer", "mage", "horse", "catapult", "bolt", "boss"] + SHOTS + ["cloud", "dragon"]
+BANK = dict(wizard=0, infantry=0, archer=1, mage=1, horse=3, catapult=4, bolt=7, boss=6, dragon=6, cloud=7,
+            axe=0, orb=0, venom=1, star=1, arrow=3, spear=3, boulder=7, flame=7, hammer=7, puff=7, marker=7)
+BASE = {7: 0x1B00}                                               # above the second screen
+BOSSES = ["garmr", "starkadr", "julebukk", "gullveig", "jormungandr", "volundr", "baldr", "emperor"]
+BOSSCOL = [71, 66, 66, 70, 68, 70, 70, 67]
 
-def catapult():
-    """16 x 16, side view: bucket, arm, frame and two wheels."""
-    return [r.ljust(16)[:16] for r in """
- ###
- #o##
- ####
-    ##     ##
-     ##   ##
-      ## ##
-       ###
-      #####
-     ## # ##
- ##############
- #oooooooooooo#
- ##############
-  ####    ####
-  #oo#    #oo#
-  #oo#    #oo#
-  ####    ####""".split("\n")[1:]]
-
-def wolf():
-    """Boss: head of the hound Garmr, 48 x 40."""
-    half = """
-   ##
-   ###
-   ####
-   #o###
-   #oo###
-   #ooo###
-   #ooo####
-   #oooo####
-   ##oooo#####
-    #oooo#######
-    ##ooo########
-     #oo####o####
-    #######ooo###
-   #####o#########o#####
-  ####o##########oo#####
-   #######oooo####o#####
-  ####o###o###o###oo####
- #######o##oo##o##oo####
-  ########o####o###oo###
- ####o#####oooo####oo###
-  #################oo###
-   ####o###########oo###
-  ####o######o####oo####
-   ##########oo###oo###o
-    ####o#####o###oo##oo
-   ####o###########o#ooo
-    ########o#######oooo
-     ####o###oo#####oooo
-      #######ooo#####ooo
-     ####o###o#o######oo
-      ######oo##oooo####
-       #####oo##oo##oooo
-        ####oo#ooo##oo##
-        ####oooooo#ooo##
-         ###oo#ooooooo#o
-         ####o##oooooooo
-          ###oo##oo#oo##
-           #########o###
-            ############
-              #######o##""".split("\n")[1:]
-    half = [r.ljust(24)[:24] for r in half]
-    return [r + r[::-1] for r in half]
-
-SPRITES = [("wizard", WIZARD), ("infantry", INFANTRY), ("archer", ARCHER), ("mage", MAGE),
-           ("horse", HORSE), ("catapult", catapult()), ("boss", {"goat": goat, "child": child}.get(sys.argv[4], wolf)()),
-           ("bolt", ["   ##   ", "  ####  ", " ##oo## ", " ##oo## ", "  ####  ", "   ##   ", "   ##   ", "   #    "])]
-
-def shifted(pic, s):
-    """(mask, data) byte pairs, one byte wider than the picture."""
-    h, w = len(pic), len(pic[0]); W = w + 8; out = bytearray()
-    for y in range(h):
-        d = m = 0
-        for x in range(W):
-            px = lambda i, j: 0 <= j < h and 0 <= i < w and pic[j][i] != " "
-            sx = x - s
-            ink = 0 <= sx < w and pic[y][sx] == "#"
-            cover = any(px(sx + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1))
-            d = d * 2 + ink; m = m * 2 + (not cover)
-        for b in range(W // 8 - 1, -1, -1):
-            out += bytes(((m >> (b * 8)) & 255, (d >> (b * 8)) & 255))
-    return bytes(out)
-
-blob, inc = bytearray(), []
-for name, pic in SPRITES:
-    pic = [r.ljust(len(max(pic, key=len))) for r in pic]
-    assert len({len(r) for r in pic}) == 1 and len(pic[0]) % 8 == 0, name
-    inc.append(f"SPR_{name.upper()} EQU {len(blob)}")
-    inc.append(f"SPR_{name.upper()}_W EQU {len(pic[0]) // 8 + 1}")
-    inc.append(f"SPR_{name.upper()}_H EQU {len(pic)}")
-    for s in (0, 2, 4, 6): blob += shifted(pic, s)
-open(f"{OUT}/sprites.bin", "wb").write(blob)
-open(f"{OUT}/sprites.inc", "w").write("\n".join(inc) + "\n")
-
-# --- tiles 16x16 ---------------------------------------------------------
-rnd = random.Random(13)
-def tile(f): return [[1 if f(x, y) else 0 for x in range(16)] for y in range(16)]
-def sparse(n, seed):
-    r = random.Random(seed); pts = {(r.randrange(16), r.randrange(16)) for _ in range(n)}
-    return tile(lambda x, y: (x, y) in pts)
-def from_ascii(s): return [[c == "#" for c in r.ljust(16)[:16]] for r in (s.split("\n")[1:] + [""] * 16)[:16]]
-def half(s): return [[c == "#" for c in r] for r in mirror((s.split("\n")[1:] + [""] * 16)[:16])]
-FIR = half("""
-       #
-      ##
-      #
-     ##
-    # ##
-     ###
-    ##
-   ## ##
-  #  ###
-    ###
-   ##  #
-  ## ###
- #  ###
-   ##  #
-      ##
-      ##""")
-GRAVE = half("""
-
-      ##
-     #
-    #  #
-    # ##
-    #  #
-    #  #
-    #
-    #  #
-    #
-    # ##
-    #
-   #####
-  # # #
-
-""")
-RUNE = from_ascii("""
-
-    ########
-   #        #
-   #  #  #  #
-   #  # ##  #
-   #  ## #  #
-   #  #  #  #
-   #  #  #  #
-   #  ####  #
-   #  #  #  #
-   #        #
-   #        #
-  ############
- # # # ## # # #
-""")
-SKULL = half("""
-
-
-     ###
-    #
-   #  ##
-   # ###
-   #  ##
-    #
-     # #
-     # #
-      ##
-
-  ##
-    ##
-  ##    """)
-WALL = tile(lambda x, y: y % 8 == 0 or (x + (8 if y // 8 else 0)) % 16 == 0 or (x * 7 + y * 5) % 23 == 0)
-FLOOR = tile(lambda x, y: (y == 0 and x % 2 == 0) or (x == 0 and y % 2 == 0) or (x, y) in ((5, 9), (11, 4)))
-WATER = tile(lambda x, y: (y % 8 == 2 and (x + y) % 16 < 5) or (y % 8 == 3 and 5 <= (x + y - 1) % 16 < 8))
-ROOF = tile(lambda x, y: (x + (4 if (y // 4) % 2 else 0)) % 8 in (0,) or y % 4 == 3)
-CANDLE = half("""
-
-
-      #
-      ##
-      ##
-       #
-
-     ###
-     #
-     # #
-     # #
-     #
-     ###
-    ####
-
-""")
-ICE = tile(lambda x, y: (x + 2 * y) % 32 == 3 or (x - y) % 16 == 9 and y > 7)
-BLUE, RED, MAG, GRN, CYA, YEL, WHI = range(1, 8)
-TILES = [(sparse(3, 1), GRN), (sparse(6, 2), GRN), (FIR, GRN), (GRAVE, WHI), (RUNE, CYA), (SKULL, WHI),
-         (WALL, MAG), (FLOOR, MAG), (WATER, BLUE), (ROOF, RED), (CANDLE, YEL), (ICE, CYA), (sparse(4, 5), YEL)]
-open(f"{OUT}/tiles.bin", "wb").write(b"".join(
-    bytes(sum(b << (7 - i) for i, b in enumerate(map(int, r[k:k + 8])))
-          for r in t for k in (0, 8)) for t, _ in TILES))
-open(f"{OUT}/tilecol.bin", "wb").write(bytes(c for _, c in TILES))
-
-# --- map: 64 tile rows, row 0 is the top (the end of the level) -------------
-TW = COLS // 2; m = []
-for r in range(64):
-    zone = (63 - r) // 16           # 0 forest, 1 graveyard, 2 ice, 3 temple
-    row = []
-    for c in range(TW):
-        edge = min(c, TW - 1 - c); x = rnd.random()
-        wob = 1 + (r // 3 % 2)
-        if zone == 0: t = 2 if edge < wob or (x < .08) else (1 if x < .4 else 0)
-        elif zone == 1: t = 2 if edge < 1 else 3 if (r % 3 == 0 and c % 2 and edge < TW // 2 - 1) else 5 if x < .05 else 4 if x < .08 else 12 if x < .5 else 0
-        elif zone == 2: t = 8 if edge < wob else 11 if x < .35 else 4 if x < .4 else 0
-        else: t = 9 if edge < 1 else 6 if edge < 2 else 10 if (edge == 2 and r % 4 == 0) else 4 if x < .03 else 7
-        row.append(t)
-    m += row
-open(f"{OUT}/map.bin", "wb").write(bytes(m))
-open(f"{OUT}/tilecol_b.bin", "wb").write(bytes(c | 64 for _, c in TILES))
-# --- objects of the scene: mixed crowd, one entry each -------------------------
-WH = int(sys.argv[3]) * 8; scene = sys.argv[4]
-IDX = {n: i for i, (n, _) in enumerate(SPRITES)}
-crowd = ["infantry", "archer", "infantry", "horse", "bolt", "infantry", "mage", "infantry",
-         "catapult", "bolt", "archer", "horse", "infantry", "bolt", "infantry", "archer"] * 2
-if scene in ("boss", "goat", "child"): crowd = ["boss", "bolt", "bolt", "bolt", "mage", "mage"] + ["infantry"] * 26
-if scene in IDX and scene != "boss": crowd = [scene] * 32
-o = random.Random(5); lines = []; placed = []
-for i, n in enumerate(crowd):
-    pic = dict(SPRITES)[n]; w = len(pic[0]) + 8; h = len(pic)
-    xl, yl = COLS * 8 - w, WH - h
-    for _ in range(300):
-        x = o.randrange(0, xl, 2); y = o.randrange(0, yl - 40, 2)
-        if n == "boss": x, y = (xl // 16) * 8, 8
-        if all(abs(x - a) > 20 or abs(y - b) > 22 for a, b in placed) and (n == "boss" or not (scene in ("boss", "goat", "child") and y < 62)): break
-    placed.append((x, y))
-    dx, dy = (0, 254 if False else 0) if n == "boss" else (0, 4) if n == "bolt" else (0, 4) if n == "horse" else (0, 2) if n == "catapult" else (o.choice((2, 254)), o.choice((0, 2)))
-    lines.append(f" db {IDX[n]},{x},{y},{dx},{dy},{xl},{yl},0")
-open(f"{OUT}/objs.inc", "w").write("\n".join(lines) + "\n")
-
-# --- panel: the whole screen under and around the window --------------------------
-PANEL = sys.argv[5]; XO = int(sys.argv[6]); WR = WH // 8
-bm = [[0] * 256 for _ in range(192)]; at = [[7] * 32 for _ in range(24)]
-FONT = {}
-for k, v in {
- "A": "0E1111111F1111", "B": "1E11111E11111E", "C": "0E11101010110E", "D": "1E11111111111E", "E": "1F10101E10101F",
- "F": "1F10101E101010", "G": "0E11101711110F", "H": "1111111F111111", "I": "0E04040404040E", "J": "0702020202120C",
- "K": "11121418141211", "L": "1010101010101F", "M": "111B1515111111", "N": "11191513111111", "O": "0E11111111110E",
- "P": "1E11111E101010", "R": "1E11111E141211", "S": "0F10100E01011E", "T": "1F040404040404", "U": "1111111111110E",
- "V": "11111111110A04", "Y": "11110A04040404", "Z": "1F01020408101F", "0": "0E11131519110E", "1": "040C040404040E",
- "2": "0E11010204081F", "3": "1F02040201110E", "4": "02060A121F0202", "5": "1F101E0101110E", "7": "1F010204040404",
- "8": "0E11110E11110E", "X": "11110A040A1111", "/": "01010204081010", " ": "00000000000000"}.items():
-    FONT[k] = [int(v[i:i + 2], 16) for i in range(0, 14, 2)]
-def text(cx, cy, s, col):
+# --- HUD: two rows of cells, 64 x 2 letters of 3 x 5 --------------------------------------
+BLU, RED, MAG, GRN, CYA, YEL, WHI = range(1, 8)
+def small(put, x, y, s, k=1):
     for i, ch in enumerate(s):
-        for y, v in enumerate(FONT[ch]):
-            for b in range(5): bm[cy * 8 + y][(cx + i) * 8 + 1 + b] = v >> (4 - b) & 1
-        at[cy][cx + i] = 64 | col
-RUNES = ["1010181C12141810", "0815221408142208", "1C2A490808080808", "4163554941414141", "0808492A1C080808"]  # five staves
-def icon(cx, cy, n, col, on):
+        for j, v in enumerate(FONT[ch]):
+            for b in range(3):
+                if v >> (2 - b) & 1:
+                    for a in range(k * k): put(x + (i * 4 + b) * k + a % k, y + j * k + a // k)
+RUNES = ["0C0A0C0808080808", "0814220814220808", "081C2A0808080808", "2236222A22222222", "08492A1C08080808"]
+def hud(kind, boss, top, phase=3):
+    """(bitmap rows 192 x 256, attributes 24 x 32), the HUD at cell row TOP."""
+    bm = [[0] * 256 for _ in range(192)]; at = [[7] * 32 for _ in range(24)]
+    def put(x, y): bm[y][x] = 1
+    def text(cx, r, s, col):
+        small(put, cx * 8, (top + r) * 8 + 2, s)
+        for i in range((len(s) + 1) // 2): at[top + r][cx + i] = 64 | col
+    def bar(cx, r, n, full, col):
+        for x in range(n * 8 - 2):
+            for y in range(2, 7):
+                if y in (2, 6) or x in (0, n * 8 - 3) or x < full: put(cx * 8 + x, (top + r) * 8 + y)
+        for i in range(n): at[top + r][cx + i] = 64 | col
+    text(0, 0, "SCORE", RED); text(3, 0, " 013750", WHI); text(7, 0, "HIGH", RED); text(10, 0, " 050000", WHI); text(14, 0, f"STAGE {phase}", YEL)
+    text(0, 1, "LIFE", RED); bar(2, 1, 5, 27, RED)
+    text(8, 1, dict(A="GLOW", B="HUNT", C="PAGE").get(kind), YEL if kind == "A" else GRN); bar(10, 1, 5, 21, YEL if kind == "A" else GRN); text(16, 1, "SOULS 24", CYA)
+    for i, (k, pic) in enumerate(PICON.items()):
+        cx = 20 + i * 2
+        for y in range(8):
+            for b in range(8):
+                if pic[y].ljust(8)[b] == "#": put(cx * 8 + b, (top + 1) * 8 + y)
+        at[top + 1][cx] = 64 | PCOL[k]; text(cx + 1, 1, "1", WHI)
+    if boss: text(18, 0, boss, MAG); n = 18 + (len(boss) + 2) // 2; bar(n, 0, 32 - n, (32 - n) * 5, MAG)
+    else: text(18, 0, "THE FROZEN PASS", CYA)
+    return bm, at
+
+PICON = {k: T(v) for k, v in dict(
+    fire="   #    |   ##   | # ##   | ####  #| ##.## #|###..###|##...## | ##### ", death=" ###### |########|#  ##  #|#  ##  #|### ####| ###### | # ## # | # ## # ",
+    dragon="#      #|##    ##|### ####|########|# #### #|  ####  |   ##   |   #  # ", frost="#  ##  #| # ## # |  ####  |########|########|  ####  | # ## # |#  ##  #",
+    cloud="  ###   | #####  |####### |########| ###### |  # # # | # # #  |  # #   ", twin=" #    # |###  ###|###  ###| #    # |###  ###|###  ###|# #  # #|# #  # #").items()}
+PCOL = dict(fire=RED, death=WHI, dragon=GRN, frost=CYA, cloud=YEL, twin=MAG)
+SOLID, TALL, SPECIAL = 1, 2, 4
+def picture(s): 
+    r = [x.ljust(16)[:16] for x in s.split("|")]; return [[c == "#" for c in x] for x in (r + [" " * 16] * 16)[:16]]
+def runestone(icon):
+    g = [[False] * 16 for _ in range(16)]
     for y in range(16):
         for x in range(16):
-            v = y in (0, 15) or x in (0, 15)
-            if 4 <= y < 12 and 4 <= x < 12: v = int(RUNES[n][(y - 4) * 2:(y - 4) * 2 + 2], 16) >> (11 - x) & 1
-            bm[cy * 8 + y][cx * 8 + x] = int(v)
-    for a in (0, 1):
-        for b in (0, 1): at[cy + a][cx + b] = col | (64 if on else 0)
-def bar(cx, cy, n, full, col):
-    for x in range(n * 8):
-        for y in range(1, 7): bm[cy * 8 + y][cx * 8 + x] = int(y in (1, 6) or x < full or x == n * 8 - 1)
-    for i in range(n): at[cy][cx + i] = 64 | col
-boss = {"boss": "GARMR", "goat": "JULEBUKK", "child": "BALDR"}.get(scene)
-if PANEL == "A":                    # column on the right and a strip below
-    text(25, 0, "SCORE", RED); text(25, 1, "013750", WHI); text(25, 3, "HI", RED); text(25, 4, "050000", WHI)
-    for i in range(5): icon(25 + (i % 2) * 3, 6 + (i // 2) * 3, i, (YEL, CYA, WHI, GRN, MAG)[i], i == 0)
-    text(25, 16, "SOULS", RED); bar(25, 17, 6, 31, CYA); text(25, 19, "STAGE 3", YEL)
-    text(1, 21, "LUZ", YEL); bar(5, 21, 10, 57, YEL); text(17, 21, "LIFE", RED); bar(22, 21, 9, 50, RED)
-    if boss: text(1, 23, boss, MAG); bar(10, 23, 21, 120, MAG)
-if PANEL == "B":                    # strip below, 8 rows
-    text(1, 17, "SCORE 013750", WHI); text(20, 17, "HI 050000", RED)
-    for i in range(5): icon(1 + i * 3, 19, i, (YEL, CYA, WHI, GRN, MAG)[i], i == 1)
-    text(17, 19, "LIFE", RED); bar(22, 19, 9, 50, RED)
-    if boss: text(1, 22, boss, MAG); bar(10, 22, 21, 120, MAG)
-    else: text(17, 20, "CAZA", GRN); bar(22, 20, 9, 24, GRN)
-if PANEL == "C":                    # the book: runes on the right column
-    text(23, 0, "SVARTEBOK", RED)
-    for i in range(5): icon(23 + (i % 3) * 3, 2 + (i // 3) * 3, i, (YEL, CYA, WHI, GRN, MAG)[i], i in (0, 3))
-    text(23, 9, "FUEGO", YEL); text(23, 10, "Y CUERVO", GRN); text(23, 12, "SCORE", RED); text(23, 13, "013750", WHI)
-    text(23, 15, "LIFE", RED); bar(23, 16, 8, 44, RED); text(23, 18, "STAGE 7", YEL)
-    if boss: text(2, 22, boss, MAG); bar(10, 22, 12, 70, MAG)
-scr = bytearray(6912)
-for y in range(192):
-    for c in range(32):
-        scr[((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | c] = sum(bm[y][c * 8 + b] << (7 - b) for b in range(8))
-for y in range(24):
-    for x in range(32): scr[6144 + y * 32 + x] = at[y][x]
-open(f"{OUT}/panel.scr", "wb").write(scr)
+            d = math.hypot(x - 7.5, y - 7.5); g[y][x] = 7 < d < 8.1 and (x + y) % 2 == 0
+    for y, row in enumerate(PICON[icon]):
+        for x, c in enumerate(row): g[y + 4][x + 4] = c == "#"
+    return g
+PARAPET = picture("####  ####  ####|#  #  #  #  #  #|#  ####  ####  #|#              #|################|#       #       |#       #       |#       #       |################|   #       #    |   #       #    |   #       #    |################| # # # # # # # #")
+STAKES = picture("  #    #    #|  #    #    #| ###  ###  ###| # #  # #  # #| ###  ###  ###| # #  # #  # #|################|# # # ## # ## # #|################| # #  # #  # #| ###  ###  ###| # #  # #  # #| ###  ###  ###| # #  # #  # #")
+SPIKES = picture("||  #       #|  #       #| ###     ###| # #     # #|      #       #|      #       #|     ###     ###|     # #     # #|  #       #|  #       #| ###     ###| # #     # #")
+PLATE = picture("||  ## ## ## ##|  #          #|      #  #|  #    ##    #|  #   #  #   #|     #    #|  #   #  #   #|  #    ##    #|      #  #|  #          #|  ## ## ## ##")
+SNARE = picture("||    # #  # #|   ##########|  ##  #  #  ##| ## #      # ##| #  #  ##  #  #|#### # ## # ####|#### # ## # ####| #  #  ##  #  #| ## #      # ##|  ##  #  #  ##|   ##########|    # #  # #")
+HORN = picture("|             ##|            # #|           #  #|          ## ##|  ####   ## ##| #    ### ###| # ##  ## ##| ##  #### ##|  ###  ####| #   ###| #  ## #|    #   #|   #    ##")
+APPLE = picture("||        ##|       ## ##|       # ####|   ### ####|  ####.#####| ## ########| #  #########| # ##########| ############| ############|  ##########|   ########|    ### ##")
+# name, picture, colour, dim colour, properties; after the thirteen tiles of scenery.py
+EXTRA = [("parapet", PARAPET, WHI, CYA, SOLID), ("stakes", STAKES, YEL, GRN, SOLID), ("spikes", SPIKES, RED, MAG, SPECIAL), ("plate", PLATE, CYA, BLU, SPECIAL), ("snare", SNARE, WHI, CYA, SPECIAL),
+         ("horn", HORN, YEL, 64 | YEL, SPECIAL), ("apple", APPLE, RED, 64 | RED, SPECIAL)] + [(k, runestone(k), PCOL[k], 64 | PCOL[k], SPECIAL) for k in PICON]
+TID = {e[0]: 13 + i for i, e in enumerate(EXTRA)}
+PROPS = [0, 0, SOLID | TALL, SOLID, 0, 0, SOLID | TALL, 0, SOLID, SOLID | TALL, SOLID, 0, 0] + [e[4] for e in EXTRA]
+def feature(m):
+    """Lay parapets with their guards, obstacles, traps and finds over the map M (64 x 16).
+    Returns the guards: a byte a row, 16 * column + type (1 lancer, 2 archer, 3 mage) or 255."""
+    r = random.Random(11); posts = [255] * 64; T_ = TID; found = ["horn", "frost", "fire", "apple", "twin", "cloud", "death", "horn", "dragon"]
+    floor = lambda y: 7 if y < 16 else 0
+    for k, y in enumerate(range(60, 2, -5)):
+        lo, hi = 3, 12; c = r.randrange(lo, hi - 2)
+        for yy in range(y - 1, y + 2):
+            for x in range(lo - 1, hi + 2): m[yy * 16 + x] = floor(yy)
+        for x in range(c, c + 3): m[y * 16 + x] = T_["parapet"]
+        posts[y] = (c + 1) * 16 + (2, 1, 2, 3)[k % 4]
+        side = [x for x in range(lo - 1, hi + 2) if x < c - 2 or x > c + 4]             # two free tiles beside it
+        for x in side[:3] if k % 2 else side[-3:]: m[y * 16 + x] = T_["stakes"]
+        free = [x for x in range(lo, hi + 1) if m[y * 16 + x] in (0, 7)]
+        m[(y + 1) * 16 + r.choice(free)] = T_["spikes"]; m[(y + 1) * 16 + c + 1] = T_["plate" if k % 2 else "snare"]
+        m[(y - 1) * 16 + (c - 1 if k % 2 else c + 3)] = T_[found[k % len(found)]]
+        yy = y - 2; x = r.randrange(lo, hi)
+        if m[yy * 16 + x] in (0, 1, 7, 11, 12): m[yy * 16 + x] = T_["spikes" if k % 3 else "snare"]
+    for y in range(64):                                                                  # one way through, always
+        for x in (7, 8):
+            if PROPS[m[y * 16 + x]] & SOLID and m[y * 16 + x] not in (T_["parapet"], T_["stakes"]): m[y * 16 + x] = floor(y)
+    reach = walk(m); assert reach, "the map has no safe way up"
+    return posts
+def walk(m):
+    """The wizard's feet (8 x 6) can go from the bottom to the top without touching a trap."""
+    bad = lambda x, y: any(PROPS[m[(b % 1024) // 16 * 16 + a // 16]] & SOLID or m[(b % 1024) // 16 * 16 + a // 16] in (TID["spikes"], TID["plate"], TID["snare"]) for a in (x, x + 7) for b in (y, y + 5))
+    todo = [(x, 1016) for x in range(0, 248, 2) if not bad(x, 1016)]; seen = set(todo)
+    while todo:
+        x, y = todo.pop()
+        if y <= 0: return True
+        for a, b in ((x + 2, y), (x - 2, y), (x, y - 2), (x, y + 2)):
+            if 0 <= a <= 248 and b <= 1016 and (a, b) not in seen and not bad(a, b): seen.add((a, b)); todo.append((a, b))
+    return False
+
+def base(out, cols, rows, scene):
+    argv = sys.argv; sys.argv = ["scenery.py", out, str(cols), str(rows), scene, "none", "0"]
+    try: return runpy.run_path(os.path.join(HERE, "scenery.py"))
+    finally: sys.argv = argv
+
+def main():
+    out, rows, scene, kind = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+    A = base(out, 32, rows, scene); boss = scene in BOSSES
+    import bosses as BS
+    shapes = dict(starkadr=BS.starkadr, gullveig=BS.gullveig, jormungandr=BS.serpent, volundr=BS.volundr, emperor=BS.emperor)
+    old = dict(garmr=("boss", A["wolf"]), julebukk=("goat", A["goat"]), baldr=("child", A["child"]))
+    bn = scene if boss else "garmr"
+    SPRITES["boss"] = [[shapes[bn](f) for f in range(3)] if bn in shapes else boss_frames(old[bn][0], old[bn][1]())] * 8
+    banks = {b: bytearray() for b in (0, 1, 3, 4, 6, 7)}; ftab, types = [], []
+    for name in ORDER:
+        fr = SPRITES[name]; w, h = len(fr[0][0][0]), len(fr[0][0]); seen = {}; ptr = []
+        widths = [(w + 2 + s + 7) // 8 for s in (0, 2, 4, 6)]; offs = [sum(widths[:i]) * h * 2 for i in range(4)]
+        for d in range(8):
+            for f in range(3):
+                key = tuple(fr[d][f])
+                if key not in seen:
+                    seen[key] = 0xC000 + BASE.get(BANK[name], 0) + len(banks[BANK[name]])
+                    for s, W in zip((0, 2, 4, 6), widths): banks[BANK[name]] += pack(fr[d][f], s, W)
+                ptr.append(seen[key])
+        ftab.append(" dw " + ",".join(map(str, ptr)))
+        types.append(f" db {BANK[name]},{h},0,0,{','.join(map(str, widths))}\n dw {','.join(map(str, offs))}")
+    for b, d in banks.items():
+        assert len(d) + BASE.get(b, 0) <= 16384, (b, len(d)); open(f"{out}/bank{b}.bin", "wb").write(d or b"\0")
+    print("sprite bytes by bank:", {b: len(d) for b, d in banks.items()})
+    open(f"{out}/sprites.inc", "w").write("ftab:\n" + "\n".join(ftab) + "\n"); open(f"{out}/types.inc", "w").write("\n".join(types) + "\n")
+    # colours: dim (outside the halo) and lit
+    col = [c for _, c in A["TILES"]]; dim = {GRN: GRN, WHI: CYA, YEL: GRN, MAG: BLU, RED: MAG, CYA: BLU, BLU: BLU}
+    t = bytearray(256)                                          # dim, lit (+32), properties (+64)
+    for i, c in enumerate(col): t[i], t[32 + i] = dim[c], 64 | c
+    for i, e in enumerate(EXTRA, 13): t[i], t[32 + i] = e[3], 64 | e[2]
+    for i, v in enumerate(PROPS): t[64 + i] = v
+    m = bytearray(open(f"{out}/map.bin", "rb").read()); posts = feature(m); open(f"{out}/map.bin", "wb").write(m)
+    open(f"{out}/tiles.bin", "ab").write(bytes(sum(b << (7 - i) for i, b in enumerate(map(int, row[k:k + 8]))) for e in EXTRA for row in e[1] for k in (0, 8)))
+    open(f"{out}/tilecol12.bin", "wb").write(t)
+    bm, at = hud(kind, {"emperor": "EMPEROR"}.get(scene, scene.upper()) if boss else None, rows, BOSSES.index(scene) + 1 if boss else 3)
+    scr = bytearray(6912)
+    for y in range(192):
+        for c in range(32): scr[((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | c] = sum(bm[y][c * 8 + b] << (7 - b) for b in range(8))
+    for y in range(24):
+        for x in range(32): scr[6144 + y * 32 + x] = at[y][x]
+    open(f"{out}/panel.scr", "wb").write(scr)
+    r = random.Random(7); mix = ["infantry", "archer", "horse", "infantry", "mage", "catapult", "infantry", "archer"] * 2
+    if scene in SPRITES: mix = [scene] * 16
+    if boss: mix = ["boss"] + ["infantry", "archer"] * 8
+    HP = dict(infantry=1, archer=1, mage=2, horse=2, catapult=3); bw = len(SPRITES["boss"][0][0][0])
+    L = ["objs:", f" db 0,122,{32 + rows * 8 * 3 // 4 // 2 * 2},0,1,0,0,240,0,0,0,0,0,0,0,0"]
+    if scene == "crowd": mix = ["post", "post"] + mix
+    for i, n in enumerate(mix[:16]):
+        if n == "post": L.append(" db 255" + ",0" * 15); continue
+        slow = {"infantry": 1, "archer": 1, "mage": 1, "catapult": 3}.get(n, 0); lim = (200 if bw == 48 else 184) if n == "boss" else 228 if n == "catapult" else 236
+        x, y = (104, 40) if n == "boss" else (r.randrange(16, 220, 2), 32 + r.randrange(0, rows * 8 - 70, 2))
+        L.append(f" db {ORDER.index(n)},{x},{y},{r.randrange(8) if n != 'boss' else 2},{r.randrange(4, 20)},{r.randrange(8)},{slow},{lim},{r.randrange(6, 20)},0,0,{HP.get(n, 0)},0,0,0,0")
+    name = {"emperor": "EMPEROR"}.get(scene, scene.upper()); b0 = 18 + (len(name) + 2) // 2
+    k = BOSSES.index(scene) if boss else 0
+    open(f"{out}/scene.inc", "w").write("".join(f"{a} equ {b}\n" for a, b in dict(BOSSID=k + 1 if boss else 0, BOSSCOL=BOSSCOL[k] if boss else 0, BOSSW=(bw + 15) // 8, BARX=b0, BARN=32 - b0).items()))
+    vec = [(round(256 * math.sin(a * math.pi / 8)), round(-256 * math.cos(a * math.pi / 8))) for a in range(16)]
+    L.append("vec16:\n" + "\n".join(f" dw {x},{y}" for x, y in vec)); L.append("arc: db " + ",".join(str(k * (32 - k) // 6) for k in range(33)))
+    L.append("posts: db " + ",".join(map(str, posts)))
+    L.append("dfont: db " + ",".join(str(v << 1) for d in "0123456789" for v in FONT[d]))
+    open(f"{out}/objs.inc", "w").write("\n".join(L) + "\n")
+
+def pack(pic, s, W):
+    h, w = len(pic), len(pic[0]); out = bytearray()
+    ink = lambda x, y: 0 <= y < h and 0 <= x < w and pic[y][x] != " "
+    for y in range(h):
+        d = m = 0
+        for x in range(W * 8):
+            sx = x - s - 1
+            d = d * 2 + (0 <= sx < w and pic[y][sx] == "#"); m = m * 2 + (not any(ink(sx + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1)))
+        for b in range(W - 1, -1, -1): out += bytes(((m >> b * 8) & 255, (d >> b * 8) & 255))
+    return out
+if __name__ == "__main__": main()

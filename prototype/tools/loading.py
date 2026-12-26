@@ -3,7 +3,7 @@
 loading.py OUT.scr [OUT.ppm]"""
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import art12 as N
+import art as N
 W, H = 256, 192
 r = random.Random(1349)
 bm = [[0] * W for _ in range(H)]

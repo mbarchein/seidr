@@ -1648,8 +1648,11 @@ boss_draw: ld ix,objs+16
 ; --- HUD: bars and score, on the hidden screen ---------------------------------------------
 hud:    ld a,(busy)                     ; not in an update with all the colours to copy: they come in
         or a                            ; pairs, one for each screen, and so the turns are kept
-        ret nz
-        ld hl,hudd
+        jr z,.now
+        ld a,(cloudt)                   ; (but the clouds change the colours in every update)
+        or a
+        ret z
+.now:   ld hl,hudd
         ld a,(hl)
         or a
         jr nz,.full

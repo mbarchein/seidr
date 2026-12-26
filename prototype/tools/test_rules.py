@@ -103,6 +103,12 @@ def again():
         while v() and time.time() - t < secs + 3: time.sleep(.05)
         time.sleep(.2); p("cast", k + 1); time.sleep(.3); check("  and again when it is over", g("pcount", 6)[k] == 3, g("pcount", 6)[k])
     crowd(); p("pcount", [5] * 6); p("flash", 8); p("cast", 2); time.sleep(.3); check("a flash of something else does not stop sudden death", g("pcount", 6)[1] == 4, g("pcount", 6)[1])
+    late = []
+    for k in range(6):
+        crowd(); p("pcount", [5] * 6); p("hudd", 2); time.sleep(.6); a = panel(k); p("cast", k + 1); time.sleep(.35); b = panel(k); time.sleep(5); c = panel(k)
+        if a[0] != a[1] or b[0] != b[1] or b == a or c != b: late.append(k + 1)
+    check("the panel shows it at once, on both screens", not late, late)
+def panel(k): return [b"".join(zx.peek_bank(b, 0x10E0 + 256 * r + 21 + 2 * k, 1) for r in range(8)) for b in (5, 7)]
 def best():
     """The best score goes up with the score, on both screens."""
     quiet(); p("high_score", [0, 0x50, 0]); p("score", [0, 0x49, 0x90]); p("hudd", 2); time.sleep(.5); check("below it, it stays", g("high_score", 3).hex() == "005000")

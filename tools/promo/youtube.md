@@ -12,6 +12,9 @@ Seiðr is a vertical scrolling shooter for the ZX Spectrum 128K. Flee from the e
 - Six powers: ring of fire, frost, poison cloud, the dragon, the twin and sudden death
 - A soundtrack of ritual drums and black metal for the AY chip
 
+Play it in your browser: https://mbarchein.itch.io/seidr
+Source code: https://github.com/mbarchein/seidr
+
 Everything in this video is the game itself: its pictures, its letters and its music.
 
 0:00 LOAD ""

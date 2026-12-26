@@ -975,9 +975,9 @@ f_last: ld a,4
         ld (inv),a
         ld (event),a
         ret
-        ALIGN 16
 f_same: db 0,1,2,3,4,5,6,7
 f_down: db 0,0,0,1,1,1,2,5
+        ASSERT high f_same = high (f_down+7) ; (F_LAST adds only to the low byte)
 f_t:    db 0
 f_own:  db 0
 f_soul: dw shots

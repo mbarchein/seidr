@@ -583,6 +583,18 @@ powers: ld hl,flash
         rra
         jr nc,.fb
         ld a,b
+        push hl
+        ld hl,pbusy-2                   ; not while its last effect goes on
+        add hl,de
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,(hl)
+        pop hl
+        or a
+        jp nz,.run
         ld (cast),a
 .nk:    ld a,(cast)
         or a
@@ -609,8 +621,9 @@ powers: ld hl,flash
         jr z,.dragon
         dec e
         jr z,.frost
+        ld (deatht),a
         dec e
-        jr z,.cloud
+        jp z,.cloud
         ld a,110                        ; his double, mirrored on the line beside him
         ld (twint),a
         ld a,(objs+1)
@@ -628,6 +641,8 @@ powers: ld hl,flash
         jp foes
 .dragon: ld a,1
         ld (bdam),a
+        ld a,30
+        ld (firet),a
         ld a,(objs+1)
         sub 18
         jr nc,$+3
@@ -672,11 +687,18 @@ powers: ld hl,flash
         jr nz,.back
         ld (hl),40
         ret
-.back:  ld hl,pcount+4                  ; not while the last ones are there
-        inc (hl)
-        ret
 
-.run:   ld hl,frozen
+.run:   ld hl,firet
+        ld a,(hl)
+        or a
+        jr z,$+3
+        dec (hl)
+        inc hl                          ; deatht
+        ld a,(hl)
+        or a
+        jr z,$+3
+        dec (hl)
+        ld hl,frozen
         ld a,(hl)
         or a
         jr z,$+3
@@ -746,6 +768,7 @@ powers: ld hl,flash
 .tx:    ld (ix+1),a
         ld a,(objs+2)
         ld (ix+2),a
+pbusy:  dw firet,deatht,drake+2,frozen,cloudt,twint
         ld a,(objs+3)
         neg
         and 7
@@ -1996,6 +2019,8 @@ cast:   db 0                            ; power to invoke, 1 to 6
 pcount: ds 6
 event:  db 0                            ; 1 the boss is dead, 2 so is the wizard, 3 the stage again
 lives:  db 3
+firet:  db 0
+deatht: db 0                            ; after firet
 souls:  db 0
 high_score: db 0,$50,0
 csrc:   dw cdim

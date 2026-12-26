@@ -1,4 +1,4 @@
-"""test_rules.py powers|tiles|guards|walls|frost: the rules of the engine, one group a run."""
+"""test_rules.py powers|tiles|guards|walls|frost|again: the rules of the engine, one group a run."""
 import sys, time
 from zx import Spectrum, symbols
 N = "build/game/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna"); fails = 0; NS = s["NSHOT"]
@@ -94,6 +94,15 @@ def frost():
                 if o[i][1:6] != last[1][i][1:6]: moved[i] = max(moved[i], f)
         last = f2, o
     check("the boss moves again at half the frost", 30 <= moved[1] <= 44, moved); check("the troops do not", moved[2] == 0, moved)
-try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost)[sys.argv[1]]()
+def again():
+    """No power is invoked, nor its charge spent, while its own effect goes on."""
+    for k, (name, var, secs) in enumerate((("fire", "firet", 2.5), ("sudden death", "deatht", 1), ("dragon", "drake", 4), ("frost", "frozen", 6), ("poison", "cloudt", 8), ("double", "twint", 8))):
+        crowd(); p("pcount", [5] * 6); v = lambda: zx.peek(s[var] + 2 * (var == "drake"))[0]; p("cast", k + 1); t = time.time()
+        while not v() and time.time() - t < 1: pass
+        a = v(); p("cast", k + 1); time.sleep(.13); b = v(); n = g("pcount", 6)[k]; check(f"{name}: once", n == 4 and a > 0 and b <= a, (n, a, b)); t = time.time()
+        while v() and time.time() - t < secs + 3: time.sleep(.05)
+        time.sleep(.2); p("cast", k + 1); time.sleep(.3); check("  and again when it is over", g("pcount", 6)[k] == 3, g("pcount", 6)[k])
+    crowd(); p("pcount", [5] * 6); p("flash", 8); p("cast", 2); time.sleep(.3); check("a flash of something else does not stop sudden death", g("pcount", 6)[1] == 4, g("pcount", 6)[1])
+try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost, again=again)[sys.argv[1]]()
 finally: zx.close()
 print("PASS" if not fails else f"{fails} FAILED"); sys.exit(bool(fails))

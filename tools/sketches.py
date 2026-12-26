@@ -306,7 +306,7 @@ def main():
     apng(os.path.join(OUT, "roses.png"), [rose(n) for n in range(16)], 3, 100)
     items.append(dict(file="files/roses.png", w=384, h=208, tab="sprites", title="Walking in eight directions", desc="Every figure walks from the middle up, down, left, right and along the four diagonals."))
     # tiles that act, with their names
-    names = dict(parapet="PARAPET", stakes="STAKES", spikes="SPIKES", plate="DART PLATE", snare="SNARE", horn="HORN +8", apple="APPLE +16", fire="FIRE RING", death="SUDDEN DEATH", dragon="DRAGON", frost="FROST", cloud="POISON", twin="DOUBLE")
+    names = dict(parapet="PARAPET", stakes="STAKES", spikes="SPIKES", plate="DART PLATE", snare="SNARE", bread="BREAD +8", apple="APPLE +16", fire="FIRE RING", death="SUDDEN DEATH", dragon="DRAGON", frost="FROST", cloud="POISON", twin="DOUBLE")
     px = [[DARK] * (7 * 56) for _ in range(2 * 34)]
     for k, e in enumerate(N12.EXTRA): x, y = k % 7 * 56, k // 7 * 34; blit(px, [["#" if v else "." for v in row] for row in e[1]], x + 20, y + 5, e[2] + 8, False); words(px, x + 28 - len(names[e[0]]) * 2, y + 24, names[e[0]])
     out("tiles.png", px, 3, tab="sprites", title="Obstacles, traps, food and powers", desc="The wizard cannot cross parapets or stakes. Spikes wound, the plate shoots two darts, the snare holds him. Horn and apple restore life. The six runes add one charge of their power.")

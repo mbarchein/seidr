@@ -741,8 +741,8 @@ f_special: cp SPIKES
         jr z,.plate
         cp SNARE
         jr z,.snare
-        cp HORN
-        jr z,.horn
+        cp BREAD
+        jr z,.bread
         cp APPLE
         jr z,.apple
         sub POWER1
@@ -760,7 +760,7 @@ f_special: cp SPIKES
         ld (snared),a
         ld a,3
         jp hurt
-.horn:  ld a,8
+.bread: ld a,8
         jr .heal
 .apple: ld a,16
 .heal:  ld hl,life

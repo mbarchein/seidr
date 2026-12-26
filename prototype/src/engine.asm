@@ -26,7 +26,7 @@ SPECIAL equ 4
 SPIKES  equ 15                          ; tiles, as EXTRA in art.py
 PLATE   equ 16
 SNARE   equ 17
-HORN    equ 18
+BREAD   equ 18
 APPLE   equ 19
 POWER1  equ 20
 LIFE    equ 37

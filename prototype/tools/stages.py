@@ -167,7 +167,7 @@ def props(k): return [p for _, _, p in STAGES[k][2]] + FIXED
 def feature(m, k):
     """Parapets with their guards, obstacles, traps and finds over the map. Returns the guards, a byte a row: 16 * column + type, or 255."""
     r = random.Random(100 + STAGES[k][-1]); posts = [255] * ROWS; T = TID; pr = props(k); guards = STAGES[k][5]
-    found = [["horn", "frost", "fire", "apple", "twin"], ["horn", "death", "cloud", "fire", "apple"], ["frost", "dragon", "horn", "twin", "apple"], ["cloud", "horn", "death", "fire", "apple"]][k % 4]; n = 0
+    found = [["bread", "frost", "fire", "apple", "twin"], ["bread", "death", "cloud", "fire", "apple"], ["frost", "dragon", "bread", "twin", "apple"], ["cloud", "bread", "death", "fire", "apple"]][k % 4]; n = 0
     step = 11 - k // 2                                                                 # closer together stage after stage
     for i, y in enumerate(range(ROWS - 13, ARENA + 5, -step)):
         lo, hi = 3, 12; c = r.randrange(lo, hi - 2)

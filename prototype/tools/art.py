@@ -298,11 +298,11 @@ STAKES = picture("  #    #    #|  #    #    #| ###  ###  ###| # #  # #  # #| ###
 SPIKES = picture("||  #       #|  #       #| ###     ###| # #     # #|      #       #|      #       #|     ###     ###|     # #     # #|  #       #|  #       #| ###     ###| # #     # #")
 PLATE = picture("||  ## ## ## ##|  #          #|      #  #|  #    ##    #|  #   #  #   #|     #    #|  #   #  #   #|  #    ##    #|      #  #|  #          #|  ## ## ## ##")
 SNARE = picture("||    # #  # #|   ##########|  ##  #  #  ##| ## #      # ##| #  #  ##  #  #|#### # ## # ####|#### # ## # ####| #  #  ##  #  #| ## #      # ##|  ##  #  #  ##|   ##########|    # #  # #")
-HORN = picture("|             ##|            # #|           #  #|          ## ##|  ####   ## ##| #    ### ###| # ##  ## ##| ##  #### ##|  ###  ####| #   ###| #  ## #|    #   #|   #    ##")
+BREAD = picture("|           ###|         ######|       ### ####|      #### ####|    ### ### ###|   #### ######|  ## ### ####| ### #######| #### #####| #########|  ######|   ###")
 APPLE = picture("||        ##|       ## ##|       # ####|   ### ####|  ####.#####| ## ########| #  #########| # ##########| ############| ############|  ##########|   ########|    ### ##")
 # name, picture, colour, dim colour, properties; after the thirteen tiles of scenery.py
 EXTRA = [("parapet", PARAPET, WHI, CYA, SOLID), ("stakes", STAKES, YEL, GRN, SOLID), ("spikes", SPIKES, RED, MAG, SPECIAL), ("plate", PLATE, CYA, BLU, SPECIAL), ("snare", SNARE, WHI, CYA, SPECIAL),
-         ("horn", HORN, YEL, 64 | YEL, SPECIAL), ("apple", APPLE, RED, 64 | RED, SPECIAL)] + [(k, runestone(k), PCOL[k], 64 | PCOL[k], SPECIAL) for k in PICON] + [(f"fog{f}", fog(f), YEL, 64 | YEL, 0) for f in (0, 1)]
+         ("bread", BREAD, YEL, 64 | YEL, SPECIAL), ("apple", APPLE, RED, 64 | RED, SPECIAL)] + [(k, runestone(k), PCOL[k], 64 | PCOL[k], SPECIAL) for k in PICON] + [(f"fog{f}", fog(f), YEL, 64 | YEL, 0) for f in (0, 1)]
 TID = {e[0]: 13 + i for i, e in enumerate(EXTRA)}
 def base(out, cols, rows, scene):
     argv = sys.argv; sys.argv = ["scenery.py", out, str(cols), str(rows), scene, "none", "0"]

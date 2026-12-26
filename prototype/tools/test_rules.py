@@ -44,7 +44,7 @@ def tiles():
     p("objs", [122, 152], 1); time.sleep(.2); a = under()
     check("spikes hurt and stay", step(15) == (30, 15)); r = step(16); n = sum(g("shots", 16 * NS)[i] == 8 for i in range(0, 16 * NS, 16)); check("the plate shoots two darts", n == 2 and r[1] == 0, (n, r))
     time.sleep(1.5); r = step(17); y = g("objs", 3)[2]; check("the snare bites and holds", r[0] == 34 and g("snared")[0] > 0, r)
-    p("snared", 0); check("the horn heals 8", step(18, 10)[0] == 18); check("the apple heals 16", step(19, 10)[0] == 26); check("never above the top", step(19, 30)[0] == 37)
+    p("snared", 0); check("the bread heals 8", step(18, 10)[0] == 18); check("the apple heals 16", step(19, 10)[0] == 26); check("never above the top", step(19, 30)[0] == 37)
     for i in range(6): p("pcount", 1, i)
     for i in range(6): step(20 + i)
     check("each rune adds its power", all(v == 2 for v in g("pcount", 6)), list(g("pcount", 6)))

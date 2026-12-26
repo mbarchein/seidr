@@ -6,3 +6,6 @@ gallery/*.html
 gallery/sketches.json
 gallery/files/
 gallery/img/
+# written by site/build.py; and what is of this computer only
+site/public/index.html
+local.mk

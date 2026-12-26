@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Seiðr, a game for the ZX Spectrum 128K</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000000"><meta name="color-scheme" content="dark">
+<meta name="description" content="A renegade wizard flees the emperor of Vargmark through eight stages. A new shooter for the ZX Spectrum 128K, to play in the browser or on tape. Free.">
+<meta property="og:title" content="Seiðr, a game for the ZX Spectrum 128K"><meta property="og:description" content="One renegade wizard. An empire behind him. Play it in the browser."><meta property="og:type" content="website"><meta property="og:url" content="{{URL}}"><meta property="og:image" content="{{URL}}img/poster.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="{{URL}}"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head><body>
+<nav><a href="#play">Play</a><a href="#how">How to play</a><a href="#powers">Powers</a><a href="#stages">Stages</a><a href="#tape">Tape</a></nav>
+<main>
+<header id="play"><h1 class="sr">Seiðr</h1>
+<div class="tape" id="border">{{RUNES_A}}<div class="screen" id="screen"><button id="start"><img src="img/loading.png" width="256" height="192" alt="The loading screen: a hooded wizard before a red moon, within a braid of roots and the letters of Seiðr"><span>Play now</span></button><div id="game"></div></div>{{RUNES_B}}</div>
+<p id="keys">Move with <kbd>Q</kbd> <kbd>A</kbd> <kbd>O</kbd> <kbd>P</kbd>, fire with <kbd class="wide">Space</kbd>, cast with <kbd>1</kbd> to <kbd>6</kbd>. <span id="hint">It needs a keyboard, and it has sound.</span></p>
+<noscript><p>The game needs JavaScript here. The tape is below.</p></noscript></header>
+
+<section class="red"><div class="cols"><div>{{H_STORY}}
+<p>They chained you for reading what Odin forgot. Now the emperor of Vargmark wants you back in the dungeon, and between you and his throne stand his lancers, his riders, his archers, his catapults and the mages who sold themselves to him.</p>
+<p>Seiðr is a vertical shooter for the ZX Spectrum 128K in the line of <i>Commando</i>, with a darker heart. The light around you fades as you walk. Only the souls of the fallen feed it.</p></div>
+<video controls preload="none" poster="img/poster.png" width="1920" height="1080"><source src="trailer.mp4" type="video/mp4"></video></div></section>
+
+<section id="how">{{H_PLAY}}
+<div class="keys"><figure><div class="pad"><kbd>Q</kbd><kbd>O</kbd><kbd>P</kbd><kbd>A</kbd></div><figcaption>Up, left, right, down. Two at once go diagonally.</figcaption></figure>
+<figure><kbd class="bar">Space</kbd><figcaption>Fires where you face. Hold it down.</figcaption></figure>
+<figure><div class="row"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd><kbd>6</kbd></div><figcaption>One power each. You begin with one charge of every kind.</figcaption></figure></div>
+<div class="cols"><figure class="shot"><img src="img/title.png" width="256" height="192" loading="lazy" alt="The title screen, with the panel at the bottom: score, life, glow, lives, souls and powers"><figcaption>The panel, at the bottom, shows life, glow, lives, souls and the charges of each power.</figcaption></figure>
+<div><h3>Watch the glow</h3><p>The yellow bar is your light. It lasts some forty seconds in the first stage and twenty-five in the last, and the circle around you shrinks with it. In the dark, your life goes little by little.</p>
+<h3>Watch for red</h3><p>Every enemy turns red for a moment before it attacks, and every shot is aimed at you. Move, and then answer.</p>
+<h3>Keep a power for the boss</h3><p>Life and glow are full again at the start of each stage. A boss that falls gives up forty souls.</p></div></div>
+<ul class="things">{{THINGS}}</ul></section>
+
+<section id="powers">{{H_POWERS}}<ul class="powers">{{POWERS}}</ul></section>
+
+<section id="stages">{{H_STAGES}}<div class="stages">{{STAGES}}</div></section>
+
+<section id="tape" class="yellow">{{H_REAL}}<div class="cols"><div><p><a class="button" href="seidr.tap" download="seidr.tap">Download the tape</a> <span class="nowrap">TAP, {{TAPE}}, release {{REL}}, free</span></p>
+<ol><li>Use a 128K machine: 128, +2, +2A, +2B or +3, or an emulator set to one of them. It does not run in 48K.</li><li>Choose Tape Loader in the menu, or type LOAD "" in 128 BASIC.</li><li>Play the tape. It takes about six minutes at real speed.</li><li>The loading screen stays, with its music, until a key is pressed.</li></ol></div>
+<div><p>The whole game sits in the 128 KB, with no further loading: eight maps, eight bosses and their music for the AY chip, ritual drums on the way and black metal at the end of each one. It moves at 16.7 pictures a second, and at 25 before a boss.</p><p>It has been tested on emulators and not yet on a real machine. If you load it on one, <a href="{{CODE}}/issues">tell how it went</a>.</p></div></div></section>
+</main>
+<footer><p>Seiðr, release {{REL}}. mbarchein, December 2026. <a href="{{CODE}}">Source code</a>.</p>
+<p>The emulator in this page is <a href="https://github.com/gasman/jsspeccy3">JSSpeccy 3.2</a>, by Matt Westcott and contributors, unmodified, under the <a href="jsspeccy/COPYING">GPL 3.0</a>. The ZX Spectrum ROMs are copyright Amstrad plc, which permits their distribution with emulators.</p>
+<p>ZX Spectrum is a trademark of its owner. This is an independent work, with no link to it.</p></footer>
+<script src="play.js"></script></body></html>

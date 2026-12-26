@@ -46,6 +46,7 @@ T_MARKER equ 18
 T_SOUL  equ 19
 T_DRAGON equ 20
 FALLING equ 47                          ; updates of his death, F_DIE
+FROST   equ 80                          ; updates the troops stand still; a boss, half of them
 T_FOG   equ 26                          ; two tiles
 K_STRAIGHT equ 0
 K_HOMING equ 1
@@ -548,7 +549,7 @@ powers: ld hl,flash
         add a,12
         ld (axis),a
         ret
-.frost: ld a,80
+.frost: ld a,FROST
         ld (frozen),a
         ret
 .death: ld a,5
@@ -1109,8 +1110,8 @@ bpat:   db 0
 btype:  db 0
 bang:   db 0
 boss:   ld a,(frozen)
-        or a
-        ret nz
+        cp FROST/2+1
+        ret nc
         ld a,(objs+1)                   ; touching it hurts
         sub (ix+1)
         add a,4
@@ -1558,9 +1559,9 @@ boss_draw: ld ix,objs+16
         ld a,$47
         ld e,a
         ld a,(frozen)
-        or a
+        cp FROST/2+1
         ld a,e
-        jr z,$+4
+        jr c,$+4
         ld a,$45
         ld hl,b_w
         ld c,(hl)

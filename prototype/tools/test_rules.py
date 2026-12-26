@@ -1,4 +1,4 @@
-"""test_rules.py powers|tiles|guards|walls: the rules of the engine, one group a run."""
+"""test_rules.py powers|tiles|guards|walls|frost: the rules of the engine, one group a run."""
 import sys, time
 from zx import Spectrum, symbols
 N = "build/game/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna"); fails = 0; NS = s["NSHOT"]
@@ -83,6 +83,17 @@ def walls():
             met += o[4] == 7; last = o; p("inv", 4)
         p("nspr", 0)
     check("they met the wall", met > 0, met); check("and never jumped", worst <= 12, worst)
-try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls)[sys.argv[1]]()
+def frost():
+    """In the arena: the boss thaws after half the time of the troops."""
+    p("warp", [190, 0]); p("event", 3); time.sleep(2.5); p("force", 1); time.sleep(.6); p("force", 0); time.sleep(1.5); p("inv", 250); p("life", 37); p("pcount", [1] * 6); p("cast", 4)
+    moved = {1: 0, 2: 0}; last = None; a0 = s["frozen"]; t = time.time()
+    while time.time() - t < 8:
+        f = g("frozen")[0]; o = objs(); f2 = g("frozen")[0]
+        if last and f and last[0]:
+            for i in moved:
+                if o[i][1:6] != last[1][i][1:6]: moved[i] = max(moved[i], f)
+        last = f2, o
+    check("the boss moves again at half the frost", 30 <= moved[1] <= 44, moved); check("the troops do not", moved[2] == 0, moved)
+try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost)[sys.argv[1]]()
 finally: zx.close()
 print("PASS" if not fails else f"{fails} FAILED"); sys.exit(bool(fails))

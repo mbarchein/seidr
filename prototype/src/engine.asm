@@ -114,6 +114,8 @@ new_game:
         ld (lives),a
         xor a
         ld (souls),a
+        ld (life),a                     ; they fill in the page of the stage
+        ld (glow),a
         ld hl,charges
         ld de,pcount
         ld bc,6
@@ -568,18 +570,6 @@ powers: ld hl,flash
         rra
         jr nc,.fb
         ld a,b
-        push hl
-        ld hl,pbusy-2                   ; not while its last effect goes on
-        add hl,de
-        add hl,de
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
-        ld a,(hl)
-        pop hl
-        or a
-        jp nz,.run
         ld (cast),a
 .nk:    ld a,(cast)
         or a
@@ -593,6 +583,18 @@ powers: ld hl,flash
         ld a,(hl)
         or a
         jp z,.run
+        push hl
+        ld hl,pbusy-2                   ; not while its last effect goes on
+        add hl,de
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,(hl)
+        pop hl
+        or a
+        jp nz,.run
         dec (hl)
         ld a,2
         ld (hudd),a
@@ -606,7 +608,6 @@ powers: ld hl,flash
         jr z,.dragon
         dec e
         jr z,.frost
-        ld (deatht),a
         dec e
         jp z,.cloud
         ld a,110                        ; his double, mirrored on the line beside him
@@ -620,14 +621,13 @@ powers: ld hl,flash
         ret
 .death: ld a,5
         ld (flash),a
+        ld (deatht),a
         ld a,8                          ; the powers only scratch a boss
         ld (bdam),a
         ld hl,slay
         jp foes
 .dragon: ld a,1
         ld (bdam),a
-        ld a,30
-        ld (firet),a
         ld a,(objs+1)
         sub 18
         jr nc,$+3
@@ -641,6 +641,8 @@ powers: ld hl,flash
         ret
 .fire:  ld a,5
         ld (flash),a
+        ld a,30
+        ld (firet),a
         ld hl,shots                     ; it burns every shot in the air
         ld de,16
         ld b,NSHOT
@@ -667,9 +669,6 @@ powers: ld hl,flash
         djnz .fl
         ret
 .cloud: ld hl,cloudt                    ; ten clouds: they come one by one, stir and go
-        ld a,(hl)
-        or a
-        jr nz,.back
         ld (hl),40
         ret
 
@@ -753,7 +752,6 @@ powers: ld hl,flash
 .tx:    ld (ix+1),a
         ld a,(objs+2)
         ld (ix+2),a
-pbusy:  dw firet,deatht,drake+2,frozen,cloudt,twint
         ld a,(objs+3)
         neg
         and 7
@@ -770,6 +768,7 @@ pbusy:  dw firet,deatht,drake+2,frozen,cloudt,twint
         ld (tgx),hl
         ret
 
+pbusy:  dw firet,deatht,drake+2,frozen,cloudt,twint
 ; HL on every enemy in the window, IY
 foes:   ld (.c+1),hl
         ld a,(nspr)
@@ -2006,8 +2005,6 @@ cast:   db 0                            ; power to invoke, 1 to 6
 pcount: ds 6
 event:  db 0                            ; 1 the boss is dead, 2 so is the wizard, 3 the stage again
 lives:  db 3
-firet:  db 0
-deatht: db 0                            ; after firet
 souls:  db 0
 high_score: db 0,$50,0
 csrc:   dw cdim
@@ -2022,6 +2019,8 @@ frozen: db 0
 snared: db 0
 cloudt: db 0
 twint:  db 0
+firet:  db 0
+deatht: db 0                            ; after firet
 arena:  db 0
 fin:    db 0
 finev:  db 0
@@ -2920,6 +2919,7 @@ bolt:   ld a,(nspr)
 .dead:  call kill
         jp burst
 .none:  inc hl
+        jr .next
 ; the best score is at least this one; Z: this is the best
 best:   ld hl,score
         ld de,high_score
@@ -2938,7 +2938,34 @@ best:   ld hl,score
         ldir
         xor a
         ret
-        jr .next
+; a frame of the page of a stage: one in four the two bars fill a little, on the screen 5
+fill:   halt
+        ld a,c
+        and 3
+        ret nz
+        push bc
+        push de
+        ld hl,life
+        ld a,(hl)
+        cp LIFE
+        jr nc,$+3
+        inc (hl)
+        ld hl,glow
+        ld a,(hl)
+        cp GLOW
+        jr nc,$+3
+        inc (hl)
+        xor a
+        ld (arena),a                    ; (no bar of a boss)
+        ld hl,port
+        set 3,(hl)
+        push hl
+        call hud.bars
+        pop hl
+        res 3,(hl)
+        pop de
+        pop bc
+        ret
 points: call points_q                   ; A more, in BCD
         jp redraw
 points_q: ld hl,score+2                 ; the panel will show it with the next change;

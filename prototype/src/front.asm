@@ -109,7 +109,7 @@ f_stage: call f_clear
         ret nz
         ld bc,400                       ; eight seconds, or until space is pressed anew
         ld e,0
-.w:     halt
+.w:     call fill
         call f_space
         jr c,.pr
         ld e,1

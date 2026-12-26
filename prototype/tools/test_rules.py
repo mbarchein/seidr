@@ -1,7 +1,7 @@
 """test_rules.py powers|tiles|guards: the rules of the engine, one group a run."""
 import sys, time
 from zx import Spectrum, symbols
-N = "build/k1/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna"); fails = 0; NS = s["NSHOT"]
+N = "build/game/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna"); fails = 0; NS = s["NSHOT"]
 g = lambda n, k=1: zx.peek(s[n], k); p = lambda n, v, o=0: zx.poke(s[n] + o, v if isinstance(v, list) else [v])
 def check(what, good, info=""):
     global fails; fails += not good; print("ok  " if good else "FAIL", what, info)
@@ -9,11 +9,11 @@ def score(): return int(g("score", 3).hex())
 def objs(): d = g("objs", 112); return [d[i * 16:i * 16 + 16] for i in range(7)]
 def quiet():
     """Nobody but the wizard, still, at the start of the level."""
-    p("nspr", 0); p("demo", 0); time.sleep(.4); p("shots", sum(([255] + [0] * 15 for _ in range(NS)), [])); p("inv", 0); p("life", 37); p("snared", 0); zx.poke(s["map"] + 256, [0] * 768)
+    p("nspr", 0); p("demo", 0); time.sleep(.4); p("shots", sum(([255] + [0] * 15 for _ in range(NS)), [])); p("inv", 0); p("life", 37); p("snared", 0); p("glow", 38); p("p_light", 250); p("gtick", 250); p("p_hard", 0); p("pcount", [1] * 6); p("lives", 9); zx.poke(s["map"] + 1408, [0] * 640)
 def under():
     """Address in the map of the tile under the wizard's feet, and of its neighbours by (dx, dy)."""
     o = g("objs", 3); cam = zx.peek_word(s["cam"]); x, y = o[1] + 6, cam + o[2] + 13 - 32
-    return lambda dx=0, dy=0: s["map"] + ((y % 1024) // 16 + dy) % 64 * 16 + x // 16 + dx
+    return lambda dx=0, dy=0: s["map"] + ((y % 2048) // 16 + dy) % 128 * 16 + x // 16 + dx
 def enemy(i, kind, x, y, hp=1, state=0): zx.poke(s["objs"] + 16 * i, [kind, x, y, 4, 30, 0, 0, 236, 200, state, 0, hp, 0, 0, 0, 0])
 def crowd():
     quiet(); p("objs", [122, 160], 1)

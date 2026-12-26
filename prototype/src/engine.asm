@@ -125,6 +125,11 @@ do_stage: ld sp,$BFFE
 charges: db 1,0,0,1,0,0
 play:   di
         call music_play
+        ld hl,0                         ; FRAMES counts from the first note
+        ld (frames),hl
+        xor a
+        ld (last),a
+        ld (m_beat),a
         ei
         ret
 ; the code of bank 4: HL, with the screen of bank 5 on view

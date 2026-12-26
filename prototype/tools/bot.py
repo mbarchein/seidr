@@ -1,0 +1,58 @@
+"""bot.py STAGE [LIVES]: a player that looks at the memory: safest way up, always firing, stepping out of the way of shots.
+It tells how a stage treats him: it is there to balance the difficulty, not to prove anything."""
+import sys, time
+from collections import deque
+from zx import Spectrum, symbols
+import stages as S
+k = int(sys.argv[1]); s = symbols("build/game/engine.sym"); zx = Spectrum("build/game/engine.sna", 10600 + k); m, _ = S.level(k); pr = S.props(k); trap = {S.TID[n] for n in ("spikes", "plate", "snare")}
+bad = lambda x, y: any(pr[m[b // 16 * 16 + a // 16]] & 1 or m[b // 16 * 16 + a // 16] in trap for a in (x, x + 7) for b in (y, y + 5))
+W, H = 124, 1024; free = [[not bad(x * 2 + 2, y * 2) if x < 120 and y < H - 3 else False for x in range(W)] for y in range(H)]; far = [[9999] * W for _ in range(H)]; q = deque((x, 60) for x in range(W) if free[60][x])
+for x, y in q: far[y][x] = 0
+D8 = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
+while q:
+    x, y = q.popleft()
+    for dx, dy in D8[::2]:
+        a, b = x + dx, y + dy
+        if 0 <= a < W and 0 <= b < H and free[b][a] and far[b][a] == 9999: far[b][a] = far[y][x] + 1; q.append((a, b))
+KEYS = [(0xFB, 1), None, (0xDF, 1), None, (0xFD, 1), None, (0xDF, 2), None]
+def press(d):
+    r = {0x7F: 1}
+    if d is not None:
+        for i in ([d] if d % 2 == 0 else [d - 1, (d + 1) % 8]): a, b = KEYS[i]; r[a] = r.get(a, 0) | b
+    zx.keys(r)
+hurts = lost = 0; aims = 0
+try:
+    time.sleep(1.2); zx.poke(s["stage"], [k]); zx.poke(s["event"], [3]); time.sleep(2.3); zx.poke(s["lives"], [9]); t0 = time.time(); life, arena, t1 = 37, 0, 0; lowest = 38; out = "ran out of time"; last = 9
+    while time.time() - t0 < 200:
+        o = zx.peek(s["objs"], 112); cam = zx.peek_word(s["cam"]); sh = zx.peek(s["shots"], 16 * s["NSHOT"]); l, n = zx.peek(s["life"])[0], zx.peek(s["lives"])[0]; glow = zx.peek(s["glow"])[0]; lowest = min(lowest, glow)
+        if l < life: hurts += 1
+        life = l
+        if n < last: lost += last - n
+        last = n
+        if n <= 1: out = "all his lives lost"; break
+        if zx.peek(s["arena"])[0] and not arena: arena = 1; t1 = time.time()
+        if arena and zx.peek(s["finev"])[0] == 1: out = "stage cleared"; break
+        x, y = o[1], o[2] - 32; danger = []
+        for i in range(0, len(sh), 16):
+            kind = sh[i]
+            if kind == 255 or kind == 6 or sh[i + 12] in (4, 5, 6): continue
+            vx, vy = ((v - 65536 if v > 32767 else v) / 256 for v in (sh[i + 8] + 256 * sh[i + 9], sh[i + 10] + 256 * sh[i + 11])); danger.append((sh[i + 1], sh[i + 2] - 32, vx, vy, 5))
+        for i in range(16, 112, 16):
+            if o[i] != 255 and o[i + 9] != 4: big = o[i] == 7; danger.append((o[i + 1] + (18 if big else 0), o[i + 2] - 32 + (16 if big else 0), 0, 1, 26 if big else 9))
+        best, score = None, 1e9; wy = (cam + y + 10) // 2; wx = (x + 0) // 2; boss = arena and o[16] == 7
+        for d in [None] + list(range(8)):
+            dx, dy = D8[d] if d is not None else (0, 0); c = 0
+            for st in (3, 6, 9):
+                X, Y = wx + dx * st, wy + dy * st
+                if not (0 <= X < W and 0 <= Y < H and free[Y][X]): c += 60 if st > 3 else 400; break
+            X, Y = min(max(wx + dx * 6, 0), W - 1), min(max(wy + dy * 6, 0), H - 1)
+            if boss: c += abs((x + dx * 12) - (o[17] + 18)) * .6 + abs((y + dy * 12) - 135) * .3 + (0 if d in (0, 1, 7) else 6)
+            else: c += far[Y][X] if far[Y][X] < 9999 else 3000
+            if not 6 <= y + dy * 12 <= 158: c += 100
+            for a, b, vx, vy, r in danger:
+                for st in (2, 5, 8, 11, 14):
+                    if abs(a + vx * st - (x + dx * 2 * st)) < r + 6 and abs(b + vy * st - (y + 4 + dy * 2 * st)) < r + 8: c += 90 / st ** .5; break
+            if c < score: best, score = d, c
+        press(best)
+    t = time.time(); print(f"stage {k + 1}: {out}; march {round((t1 or t) - t0)} s, boss {round(t - t1) if t1 else '-'} s, hits {hurts}, lives lost {lost}, least light {lowest}, score {zx.peek(s['score'], 3).hex()}, where {cam}", flush=True)
+finally: zx.close()

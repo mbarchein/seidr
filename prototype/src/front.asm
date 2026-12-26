@@ -89,6 +89,11 @@ f_stage: call f_clear
 ; the name of the boss instead of that of the stage
 f_boss: ld hl,$50C0+18
         call f_wipe
+        ld hl,$5AC0+24                  ; and the colour of its bar
+        ld b,8
+.b:     ld (hl),$43
+        inc hl
+        djnz .b
         ld hl,x_bosses
         call by_stage
         jp page_text

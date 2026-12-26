@@ -1,10 +1,10 @@
 """The wizard walks and faces the eight directions with Q A O P."""
 import time
 from zx import Spectrum, symbols
-s = symbols("build/k1/engine.sym"); zx = Spectrum("build/k1/engine.sna")
+s = symbols("build/game/engine.sym"); zx = Spectrum("build/game/engine.sna")
 Q, A, O, P = (0xFB, 1), (0xFD, 1), (0xDF, 2), (0xDF, 1); ok = True
 try:
-    zx.poke(s["nspr"], [0]); time.sleep(.5)
+    time.sleep(1.5); zx.poke(s["nspr"], [0]); zx.poke(s["map"] + 1408, [0] * 640); time.sleep(.3)
     for d, ks in enumerate(([Q], [Q, P], [P], [A, P], [A], [A, O], [O], [Q, O])):
         zx.poke(s["objs"] + 1, [120, 32 + 130])                 # low enough: north walks, not scrolls
         rows = {}

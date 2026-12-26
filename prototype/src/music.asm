@@ -1,0 +1,335 @@
+; =============================================================================
+; AY player: three channels, hardware envelope for throat singing and distortion.
+;   music_play   HL = song (tools/music.py). Interrupts off.
+;   music_frame  once an interrupt; uses AF BC DE HL IX.
+; Song: speed, three order lists. Order list: patterns (dw), 0, loop address.
+; Pattern: $00-$5B note, $5E n speed, $5F rest, $60+ instrument, $80+ rows - 1, $FF end.
+; Instrument: dw volumes, dw arpeggio; slide, mixer (1 no tone, 8 no noise),
+;   noise period, envelope shape (0 none), vibrato.
+; =============================================================================
+C_ORD   equ 0
+C_PAT   equ 2
+C_LEFT  equ 4
+C_LEN   equ 5
+C_INS   equ 6
+C_VOL   equ 8
+C_ARP   equ 10
+C_NOTE  equ 12
+C_SLIDE equ 13
+C_ON    equ 15
+C_SIZE  equ 16
+
+music_play:
+        ld a,(hl)
+        inc hl
+        ld (m_speed),a
+        ld a,1
+        ld (m_tick),a
+        ld ix,m_chan
+        ld b,3
+.c:     ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (ix+C_ORD),e
+        ld (ix+C_ORD+1),d
+        ld de,m_end
+        ld (ix+C_PAT),e
+        ld (ix+C_PAT+1),d
+        ld (ix+C_LEFT),1
+        ld (ix+C_LEN),1
+        ld (ix+C_ON),0
+        ld de,C_SIZE
+        add ix,de
+        djnz .c
+        ret
+
+music_frame:
+        ld hl,m_beat
+        inc (hl)
+        xor a
+        ld (m_ay+13),a
+        ld hl,m_tick
+        dec (hl)
+        jr nz,.frames
+        ld ix,m_chan
+        call m_row
+        ld ix,m_chan+C_SIZE
+        call m_row
+        ld ix,m_chan+2*C_SIZE
+        call m_row
+        ld a,(m_speed)
+        ld (m_tick),a
+.frames: ld a,$3F
+        ld (m_ay+7),a
+        ld ix,m_chan
+        ld hl,m_ay
+        ld bc,$0908                     ; B = bits of the mixer, C = volume register
+        call m_channel
+        ld ix,m_chan+C_SIZE
+        ld hl,m_ay+2
+        ld bc,$1209
+        call m_channel
+        ld ix,m_chan+2*C_SIZE
+        ld hl,m_ay+4
+        ld bc,$240A
+        call m_channel
+        ld hl,m_ay                      ; out: 0 to 10, and the envelope when a note starts it
+        ld de,$FFBF
+        ld c,$FD
+        xor a
+.o:     ld b,d
+        out (c),a
+        ld b,e
+        inc b                           ; (OUTI counts B down first)
+        outi
+        inc a
+        cp 11
+        jr nz,.o
+        ld a,(m_ay+13)
+        or a
+        ret z
+        ld a,11
+.e:     ld b,d
+        out (c),a
+        ld b,e
+        inc b
+        outi
+        inc a
+        cp 14
+        jr nz,.e
+        ret
+
+m_row:  dec (ix+C_LEFT)
+        ret nz
+        ld l,(ix+C_PAT)
+        ld h,(ix+C_PAT+1)
+.next:  ld a,(hl)
+        inc hl
+        cp $FF
+        jp z,.order
+        bit 7,a
+        jr nz,.len
+        cp $60
+        jr nc,.ins
+        cp $5E
+        jr z,.speed
+        ld (ix+C_PAT),l
+        ld (ix+C_PAT+1),h
+        ld c,(ix+C_LEN)
+        ld (ix+C_LEFT),c
+        cp $5F
+        jr z,.rest
+        ld (ix+C_NOTE),a
+        ld (ix+C_ON),1
+        ld (ix+C_SLIDE),0
+        ld (ix+C_SLIDE+1),0
+        ld l,(ix+C_INS)
+        ld h,(ix+C_INS+1)
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (ix+C_VOL),e
+        ld (ix+C_VOL+1),d
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (ix+C_ARP),e
+        ld (ix+C_ARP+1),d
+        ld de,4
+        add hl,de
+        ld a,(hl)                       ; envelope at the pitch of the note
+        or a
+        ret z
+        ld (m_ay+13),a
+        ld l,(ix+C_NOTE)
+        ld h,0
+        add hl,hl
+        ld de,m_env
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld (m_ay+11),hl
+        ret
+.rest:  ld (ix+C_ON),0
+        ret
+.len:   and $7F
+        inc a
+        ld (ix+C_LEN),a
+        jr .next
+.speed: ld a,(hl)
+        inc hl
+        ld (m_speed),a
+        jr .next
+.ins:   sub $60
+        push hl
+        ld e,a                          ; * 9
+        ld d,0
+        ld l,a
+        ld h,d
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ld de,m_ins
+        add hl,de
+        ld (ix+C_INS),l
+        ld (ix+C_INS+1),h
+        pop hl
+        jp .next
+.order: ld l,(ix+C_ORD)
+        ld h,(ix+C_ORD+1)
+.or:    ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or a
+        jr nz,.go
+        ld e,(hl)                       ; back to the loop
+        inc hl
+        ld d,(hl)
+        ex de,hl
+        jr .or
+.go:    ld (ix+C_ORD),l
+        ld (ix+C_ORD+1),h
+        ex de,hl
+        jp .next
+
+; one frame of the channel IX; HL = its period in M_AY, B mixer bits, C volume register
+m_channel: ld a,(ix+C_ON)
+        or a
+        jr nz,.on
+        ld b,0
+        ld hl,m_ay
+        ld a,c
+        ld c,b
+        ld b,0
+        ld e,a
+        ld d,0
+        add hl,de
+        ld (hl),b
+        ret
+.on:    push hl
+        push bc
+        ld l,(ix+C_ARP)                 ; arpeggio
+        ld h,(ix+C_ARP+1)
+.ar:    ld a,(hl)
+        inc hl
+        cp $80
+        jr nz,.a
+        ld l,(ix+C_INS)
+        ld h,(ix+C_INS+1)
+        inc hl
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        jr .ar
+.a:     ld (ix+C_ARP),l
+        ld (ix+C_ARP+1),h
+        add a,(ix+C_NOTE)
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,m_per
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld l,(ix+C_SLIDE)
+        ld h,(ix+C_SLIDE+1)
+        add hl,de
+        push hl                         ; period
+        ld l,(ix+C_INS)
+        ld h,(ix+C_INS+1)
+        ld bc,4
+        add hl,bc
+        ld a,(hl)                       ; slide
+        inc hl
+        ld e,a
+        add a,a
+        sbc a,a
+        ld d,a
+        ld a,e
+        add a,(ix+C_SLIDE)
+        ld (ix+C_SLIDE),a
+        ld a,d
+        adc a,(ix+C_SLIDE+1)
+        ld (ix+C_SLIDE+1),a
+        ld b,(hl)                       ; mixer
+        inc hl
+        ld c,(hl)                       ; noise
+        inc hl
+        inc hl
+        ld a,(hl)                       ; vibrato
+        pop hl
+        or a
+        jr z,.nv
+        ld a,(m_beat)
+        rrca
+        and 7
+        push hl
+        ld e,a
+        ld d,0
+        ld hl,.vib
+        add hl,de
+        ld e,(hl)
+        pop hl
+        bit 7,e
+        jr z,$+3
+        dec d
+        add hl,de
+.nv:    ex de,hl
+        ld a,b
+        bit 3,a
+        jr nz,.nn
+        ld a,c
+        ld (m_ay+6),a
+        ld a,b
+.nn:    pop bc
+        cpl                             ; what sounds, on the bits of this channel
+        ld l,a
+        and 1
+        jr z,$+4
+        ld a,7
+        bit 3,l
+        jr z,$+4
+        or $38
+        and b
+        ld hl,m_ay+7
+        cpl
+        and (hl)
+        ld (hl),a
+        pop hl
+        ld (hl),e
+        inc hl
+        ld a,d
+        and 15
+        ld (hl),a
+        ld l,(ix+C_VOL)
+        ld h,(ix+C_VOL+1)
+        ld a,(hl)
+        inc hl
+        bit 7,a
+        jr nz,.hold
+        ld (ix+C_VOL),l
+        ld (ix+C_VOL+1),h
+.hold:  and $1F
+        ld hl,m_ay
+        ld b,0
+        add hl,bc
+        ld (hl),a
+        ret
+.vib:   db 0,1,2,1,0,-1,-2,-1
+
+m_speed: db 0
+m_tick: db 0
+m_beat: db 0
+m_ay:   ds 14
+m_chan: ds 3*C_SIZE
+m_end:  db $FF

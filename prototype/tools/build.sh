@@ -1,11 +1,8 @@
 #!/bin/sh
-# build.sh NAME SCENE CAM0 NSPR -> build/NAME/engine.sna
-# SCENE: crowd, a figure (infantry, archer, mage, horse, catapult) or a boss
-# (garmr starkadr julebukk gullveig jormungandr volundr baldr emperor).
+# build.sh [--best]: build/game/game.sna, the game; and engine.sna, for the tests: no title, straight into STAGE.
 set -e
-D=build/$1; mkdir -p $D
-python3 tools/art.py $D 22 $2 A
-case $2 in garmr|starkadr|julebukk|gullveig|jormungandr|volundr|baldr|emperor) M=boss;; *) M=stage;; esac
-python3 tools/music.py asm $D/songs.inc $M
-sjasmplus --nologo --msg=war -I$D -DWROWS=22 -DCAM0=$3 -DNSPR=$4 \
-  -DSNAFILE=\"$D/engine.sna\" --sym=$D/engine.sym src/engine.asm
+D=build/game; mkdir -p $D; Q=--quick; [ "$1" = --best ] && Q=
+python3 tools/game.py $D $Q
+python3 tools/music.py asm $D/songs.inc stage boss title
+sjasmplus --nologo --msg=war -I$D -Isrc -DQUICK=0 -DSNAFILE=\"$D/game.sna\" --sym=$D/game.sym src/engine.asm >/dev/null
+sjasmplus --nologo --msg=war -I$D -Isrc -DQUICK=1 -DSNAFILE=\"$D/engine.sna\" --sym=$D/engine.sym src/engine.asm

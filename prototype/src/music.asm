@@ -74,6 +74,42 @@ music_frame:
         ld hl,m_ay+4
         ld bc,$240A
         call m_channel
+        ld hl,(m_sfx)                   ; a sound takes the third channel: volume, period / 8, noise
+        ld a,h
+        or a
+        jr z,.nosfx
+        ld a,(hl)
+        inc hl
+        or a
+        jr z,.endsfx
+        ld (m_ay+10),a
+        ld a,(hl)
+        inc hl
+        ld e,a
+        ld d,0
+        ex de,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld (m_ay+4),hl
+        ex de,hl
+        ld c,(hl)
+        inc hl
+        ld a,(m_ay+7)
+        or $24
+        and $FB
+        ld b,a
+        ld a,c
+        or a
+        jr z,.tone
+        ld (m_ay+6),a
+        res 5,b
+.tone:  ld a,b
+        ld (m_ay+7),a
+        jr .keep
+.endsfx: ld h,a
+.keep:  ld (m_sfx),hl
+.nosfx:
         ld hl,m_ay                      ; out: 0 to 10, and the envelope when a note starts it
         ld de,$FFBF
         ld c,$FD
@@ -329,6 +365,36 @@ m_channel: ld a,(ix+C_ON)
 
 m_speed: db 0
 m_tick: db 0
+; the sound A
+sfx:    push hl
+        push de
+        ld e,a
+        ld d,0
+        ld hl,sfxs
+        add hl,de
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        di
+        ld (m_sfx),hl
+        ei
+        pop de
+        pop hl
+        ret
+SFX_BOLT equ 0
+SFX_BLAST equ 1
+SFX_HURT equ 2
+SFX_PICK equ 3
+SFX_SOUL equ 4
+sfxs:   dw .bolt,.blast,.hurt,.pick,.soul
+.bolt:  db 11,14,0, 9,22,0, 7,34,0, 0
+.blast: db 14,90,8, 13,120,14, 11,160,20, 9,200,26, 7,230,31, 5,250,31, 0
+.hurt:  db 14,130,4, 14,110,0, 13,150,4, 12,130,0, 10,180,8, 8,220,0, 0
+.pick:  db 12,40,0, 12,40,0, 12,32,0, 12,32,0, 12,26,0, 11,20,0, 9,20,0, 0
+.soul:  db 8,18,0, 9,15,0, 8,12,0, 6,10,0, 0
+m_sfx:  dw 0
 m_beat: db 0
 m_ay:   ds 14
 m_chan: ds 3*C_SIZE

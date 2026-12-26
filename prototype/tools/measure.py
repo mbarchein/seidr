@@ -1,12 +1,15 @@
-"""measure.py NAME NSPR: frames an update in play, by situation (3 is the aim: 16.7 fps)."""
+"""measure.py STAGE: frames an update, marching and in the arena, firing and walking."""
 import sys, time
 from zx import Spectrum, symbols
-name, n = sys.argv[1], int(sys.argv[2]); s = symbols(f"build/{name}/engine.sym"); zx = Spectrum(f"build/{name}/engine.sna")
-def run(what, secs=4):
-    zx.pause(); a, f = zx.peek_word(s["updates"]), zx.peek_word(s["frames"]); zx.resume(); time.sleep(secs); zx.pause()
-    b, h = zx.peek_word(s["updates"]), zx.peek_word(s["frames"]); zx.resume(); print(f"{name} {what:22s} {(h - f) / (b - a):.2f} frames an update, {50 * (b - a) / (h - f):.1f} fps", flush=True)
+k = int(sys.argv[1]); s = symbols("build/game/engine.sym"); zx = Spectrum("build/game/engine.sna", 10300 + k)
+def rate(sec, live=lambda: 0):
+    f, u = zx.peek_word(s["frames"]), zx.peek_word(s["updates"]); t = time.time()
+    while time.time() - t < sec: live(); time.sleep(.3)
+    return round(((zx.peek_word(s["frames"]) - f) & 65535) / ((zx.peek_word(s["updates"]) - u) & 65535), 2)
+def alive(): zx.poke(s["life"], [37]); zx.poke(s["glow"], [38])
+def begin(warp): zx.poke(s["warp"], list(warp.to_bytes(2, "little"))); zx.poke(s["stage"], [k]); zx.poke(s["event"], [3]); time.sleep(2.2)
 try:
-    zx.poke(s["nspr"], [n]); time.sleep(1); run("attract", 8); zx.poke(s["force"], [1]); run("always scrolling", 6); zx.poke(s["force"], [0])
-    zx.poke(s["demo"], [0]); run("no scroll", 6)
-    for k, t in enumerate(("ring of fire", "sudden death", "dragon", "frost", "poison", "double"), 1): zx.poke(s["demo"], [1]); zx.poke(s["cast"], [k]); run(t, 3)
+    time.sleep(1.2); begin(8); zx.poke(s["demo"], [1]); zx.poke(s["force"], [1]); a = rate(14, alive); begin(188); zx.poke(s["demo"], [1])
+    def boss(): alive(); zx.poke(s["bosshp"], [61])
+    time.sleep(1.5); b = rate(10, boss); print(f"stage {k + 1}: march {a}, boss {b} frames an update", "ok" if max(a, b) < 3.1 else "SLOW")
 finally: zx.close()

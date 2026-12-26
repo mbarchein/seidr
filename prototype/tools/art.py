@@ -217,6 +217,7 @@ def shot(kind):
         elif kind == "flame": p.ascii(0, 0, [T("   #|  ##|  ### #| ######| ##o###|##oo###|##oo##| ####"), T("    #|   ##|# ###| #####| ###o##| ##oo###| ##oo##|  ####"), T("  #|  ##|  ####|  ####| ##o###| #ooo##| ##o##|  ###")][f])
         elif kind == "venom": p.ascii(0, 0, [T("   #|   ##|  ####| ##o###| #o####| ######|  ####"), T("|   ##|  ####| ######| #o####| ##o###|  ####|   ##"), T("   ##|  ####|  ####| ##o###| #o####|  ####|   #")][f])
         elif kind == "star": p.ascii(0, 0, [T("   ##|   ##|  ####|########|########|  ####|   ##|   ##"), T("##    ##|### ####| ######|  ####|  ####| ######|###  ###|##    ##"), T("   ##| # ## #|  ####|########|########|  ####| # ## #|   ##")][f])
+        elif kind == "soul": p.ascii(0, 0, [T("   #|  ##|  ###| ##o##| #ooo#| ##o##|  ###|   #"), T("     #|   ##|  ###| ##o##| #ooo#| ##o##|  ###|  #"), T("  #|   ##|  ###| ##o##| #ooo#| ##o##|  ###|    #")][f])
         elif kind == "marker": p.ascii(0, 0, [T("##    ##|#      #||   ##|   ##||#      #|##    ##"), T("| ##  ##| #    #|   ##|   ##| #    #| ##  ##"), T("| ##  ##| #    #|   ##|   ##| #    #| ##  ##")][f])
         else:
             p = Pic(12, 16); a = (3, 5, 6)[f]
@@ -227,14 +228,14 @@ def shot(kind):
     v = [[pic(d, f) for f in range(3)] for d in range(8)]
     return v
 
-SHOTS = ["arrow", "spear", "axe", "orb", "boulder", "flame", "venom", "star", "hammer", "puff", "marker"]
+SHOTS = ["arrow", "spear", "axe", "orb", "boulder", "flame", "venom", "star", "hammer", "puff", "marker", "soul"]
 SPRITES = {k: eight(lambda v, f, k=k: human(k, v, f)) for k in ("wizard", "infantry", "archer", "mage")}
 SPRITES["horse"] = eight(horse); SPRITES["catapult"] = eight(catapult); SPRITES["bolt"] = eight(bolt)
 SPRITES.update({k: shot(k) for k in SHOTS})
 SPRITES["cloud"] = [[cloud(f) for f in range(3)]] * 8; SPRITES["dragon"] = [[dragon(f) for f in range(3)]] * 8
 ORDER = ["wizard", "infantry", "archer", "mage", "horse", "catapult", "bolt", "boss"] + SHOTS + ["cloud", "dragon"]
 BANK = dict(wizard=0, infantry=0, archer=1, mage=1, horse=3, catapult=4, bolt=7, boss=6, dragon=6, cloud=7,
-            axe=0, orb=0, venom=1, star=1, arrow=3, spear=3, boulder=7, flame=7, hammer=7, puff=7, marker=7)
+            axe=0, orb=0, venom=1, star=1, arrow=3, spear=3, boulder=7, flame=7, hammer=7, puff=7, marker=7, soul=7)
 BASE = {7: 0x1B00}                                               # above the second screen
 BOSSES = ["garmr", "starkadr", "julebukk", "gullveig", "jormungandr", "volundr", "baldr", "emperor"]
 BOSSCOL = [71, 66, 66, 70, 68, 70, 70, 67]
@@ -248,7 +249,7 @@ def small(put, x, y, s, k=1):
                 if v >> (2 - b) & 1:
                     for a in range(k * k): put(x + (i * 4 + b) * k + a % k, y + j * k + a // k)
 RUNES = ["0C0A0C0808080808", "0814220814220808", "081C2A0808080808", "2236222A22222222", "08492A1C08080808"]
-def hud(kind, boss, top, phase=3):
+def hud(top, kind="A"):
     """(bitmap rows 192 x 256, attributes 24 x 32), the HUD at cell row TOP."""
     bm = [[0] * 256 for _ in range(192)]; at = [[7] * 32 for _ in range(24)]
     def put(x, y): bm[y][x] = 1
@@ -260,17 +261,15 @@ def hud(kind, boss, top, phase=3):
             for y in range(2, 7):
                 if y in (2, 6) or x in (0, n * 8 - 3) or x < full: put(cx * 8 + x, (top + r) * 8 + y)
         for i in range(n): at[top + r][cx + i] = 64 | col
-    text(0, 0, "SCORE", RED); text(3, 0, " 013750", WHI); text(7, 0, "HIGH", RED); text(10, 0, " 050000", WHI); text(14, 0, f"STAGE {phase}", YEL)
+    text(0, 0, "SCORE", RED); text(3, 0, " 013750", WHI); text(7, 0, "HIGH", RED); text(10, 0, " 050000", WHI)
     text(0, 1, "LIFE", RED); bar(2, 1, 5, 27, RED)
-    text(8, 1, dict(A="GLOW", B="HUNT", C="PAGE").get(kind), YEL if kind == "A" else GRN); bar(10, 1, 5, 21, YEL if kind == "A" else GRN); text(16, 1, "SOULS 24", CYA)
+    text(8, 1, dict(A="GLOW", B="HUNT", C="PAGE").get(kind), YEL if kind == "A" else GRN); bar(10, 1, 5, 21, YEL if kind == "A" else GRN); text(16, 1, "LIVES", CYA)
     for i, (k, pic) in enumerate(PICON.items()):
         cx = 20 + i * 2
         for y in range(8):
             for b in range(8):
                 if pic[y].ljust(8)[b] == "#": put(cx * 8 + b, (top + 1) * 8 + y)
-        at[top + 1][cx] = 64 | PCOL[k]; text(cx + 1, 1, "1", WHI)
-    if boss: text(18, 0, boss, MAG); n = 18 + (len(boss) + 2) // 2; bar(n, 0, 32 - n, (32 - n) * 5, MAG)
-    else: text(18, 0, "THE FROZEN PASS", CYA)
+        at[top + 1][cx] = 64 | PCOL[k]; text(cx + 1, 1, " ", WHI)
     return bm, at
 
 PICON = {k: T(v) for k, v in dict(
@@ -300,106 +299,10 @@ APPLE = picture("||        ##|       ## ##|       # ####|   ### ####|  ####.####
 EXTRA = [("parapet", PARAPET, WHI, CYA, SOLID), ("stakes", STAKES, YEL, GRN, SOLID), ("spikes", SPIKES, RED, MAG, SPECIAL), ("plate", PLATE, CYA, BLU, SPECIAL), ("snare", SNARE, WHI, CYA, SPECIAL),
          ("horn", HORN, YEL, 64 | YEL, SPECIAL), ("apple", APPLE, RED, 64 | RED, SPECIAL)] + [(k, runestone(k), PCOL[k], 64 | PCOL[k], SPECIAL) for k in PICON]
 TID = {e[0]: 13 + i for i, e in enumerate(EXTRA)}
-PROPS = [0, 0, SOLID | TALL, SOLID, 0, 0, SOLID | TALL, 0, SOLID, SOLID | TALL, SOLID, 0, 0] + [e[4] for e in EXTRA]
-def feature(m):
-    """Lay parapets with their guards, obstacles, traps and finds over the map M (64 x 16).
-    Returns the guards: a byte a row, 16 * column + type (1 lancer, 2 archer, 3 mage) or 255."""
-    r = random.Random(11); posts = [255] * 64; T_ = TID; found = ["horn", "frost", "fire", "apple", "twin", "cloud", "death", "horn", "dragon"]
-    floor = lambda y: 7 if y < 16 else 0
-    for k, y in enumerate(range(60, 2, -5)):
-        lo, hi = 3, 12; c = r.randrange(lo, hi - 2)
-        for yy in range(y - 1, y + 2):
-            for x in range(lo - 1, hi + 2): m[yy * 16 + x] = floor(yy)
-        for x in range(c, c + 3): m[y * 16 + x] = T_["parapet"]
-        posts[y] = (c + 1) * 16 + (2, 1, 2, 3)[k % 4]
-        side = [x for x in range(lo - 1, hi + 2) if x < c - 2 or x > c + 4]             # two free tiles beside it
-        for x in side[:3] if k % 2 else side[-3:]: m[y * 16 + x] = T_["stakes"]
-        free = [x for x in range(lo, hi + 1) if m[y * 16 + x] in (0, 7)]
-        m[(y + 1) * 16 + r.choice(free)] = T_["spikes"]; m[(y + 1) * 16 + c + 1] = T_["plate" if k % 2 else "snare"]
-        m[(y - 1) * 16 + (c - 1 if k % 2 else c + 3)] = T_[found[k % len(found)]]
-        yy = y - 2; x = r.randrange(lo, hi)
-        if m[yy * 16 + x] in (0, 1, 7, 11, 12): m[yy * 16 + x] = T_["spikes" if k % 3 else "snare"]
-    for y in range(64):                                                                  # one way through, always
-        for x in (7, 8):
-            if PROPS[m[y * 16 + x]] & SOLID and m[y * 16 + x] not in (T_["parapet"], T_["stakes"]): m[y * 16 + x] = floor(y)
-    reach = walk(m); assert reach, "the map has no safe way up"
-    return posts
-def walk(m):
-    """The wizard's feet (8 x 6) can go from the bottom to the top without touching a trap."""
-    bad = lambda x, y: any(PROPS[m[(b % 1024) // 16 * 16 + a // 16]] & SOLID or m[(b % 1024) // 16 * 16 + a // 16] in (TID["spikes"], TID["plate"], TID["snare"]) for a in (x, x + 7) for b in (y, y + 5))
-    todo = [(x, 1016) for x in range(0, 248, 2) if not bad(x, 1016)]; seen = set(todo)
-    while todo:
-        x, y = todo.pop()
-        if y <= 0: return True
-        for a, b in ((x + 2, y), (x - 2, y), (x, y - 2), (x, y + 2)):
-            if 0 <= a <= 248 and b <= 1016 and (a, b) not in seen and not bad(a, b): seen.add((a, b)); todo.append((a, b))
-    return False
-
 def base(out, cols, rows, scene):
     argv = sys.argv; sys.argv = ["scenery.py", out, str(cols), str(rows), scene, "none", "0"]
     try: return runpy.run_path(os.path.join(HERE, "scenery.py"))
     finally: sys.argv = argv
-
-def main():
-    out, rows, scene, kind = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
-    A = base(out, 32, rows, scene); boss = scene in BOSSES
-    import bosses as BS
-    shapes = dict(starkadr=BS.starkadr, gullveig=BS.gullveig, jormungandr=BS.serpent, volundr=BS.volundr, emperor=BS.emperor)
-    old = dict(garmr=("boss", A["wolf"]), julebukk=("goat", A["goat"]), baldr=("child", A["child"]))
-    bn = scene if boss else "garmr"
-    SPRITES["boss"] = [[shapes[bn](f) for f in range(3)] if bn in shapes else boss_frames(old[bn][0], old[bn][1]())] * 8
-    banks = {b: bytearray() for b in (0, 1, 3, 4, 6, 7)}; ftab, types = [], []
-    for name in ORDER:
-        fr = SPRITES[name]; w, h = len(fr[0][0][0]), len(fr[0][0]); seen = {}; ptr = []
-        widths = [(w + 2 + s + 7) // 8 for s in (0, 2, 4, 6)]; offs = [sum(widths[:i]) * h * 2 for i in range(4)]
-        for d in range(8):
-            for f in range(3):
-                key = tuple(fr[d][f])
-                if key not in seen:
-                    seen[key] = 0xC000 + BASE.get(BANK[name], 0) + len(banks[BANK[name]])
-                    for s, W in zip((0, 2, 4, 6), widths): banks[BANK[name]] += pack(fr[d][f], s, W)
-                ptr.append(seen[key])
-        ftab.append(" dw " + ",".join(map(str, ptr)))
-        types.append(f" db {BANK[name]},{h},0,0,{','.join(map(str, widths))}\n dw {','.join(map(str, offs))}")
-    for b, d in banks.items():
-        assert len(d) + BASE.get(b, 0) <= 16384, (b, len(d)); open(f"{out}/bank{b}.bin", "wb").write(d or b"\0")
-    print("sprite bytes by bank:", {b: len(d) for b, d in banks.items()})
-    open(f"{out}/sprites.inc", "w").write("ftab:\n" + "\n".join(ftab) + "\n"); open(f"{out}/types.inc", "w").write("\n".join(types) + "\n")
-    # colours: dim (outside the halo) and lit
-    col = [c for _, c in A["TILES"]]; dim = {GRN: GRN, WHI: CYA, YEL: GRN, MAG: BLU, RED: MAG, CYA: BLU, BLU: BLU}
-    t = bytearray(256)                                          # dim, lit (+32), properties (+64)
-    for i, c in enumerate(col): t[i], t[32 + i] = dim[c], 64 | c
-    for i, e in enumerate(EXTRA, 13): t[i], t[32 + i] = e[3], 64 | e[2]
-    for i, v in enumerate(PROPS): t[64 + i] = v
-    m = bytearray(open(f"{out}/map.bin", "rb").read()); posts = feature(m); open(f"{out}/map.bin", "wb").write(m)
-    open(f"{out}/tiles.bin", "ab").write(bytes(sum(b << (7 - i) for i, b in enumerate(map(int, row[k:k + 8]))) for e in EXTRA for row in e[1] for k in (0, 8)))
-    open(f"{out}/tilecol12.bin", "wb").write(t)
-    bm, at = hud(kind, {"emperor": "EMPEROR"}.get(scene, scene.upper()) if boss else None, rows, BOSSES.index(scene) + 1 if boss else 3)
-    scr = bytearray(6912)
-    for y in range(192):
-        for c in range(32): scr[((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | c] = sum(bm[y][c * 8 + b] << (7 - b) for b in range(8))
-    for y in range(24):
-        for x in range(32): scr[6144 + y * 32 + x] = at[y][x]
-    open(f"{out}/panel.scr", "wb").write(scr)
-    r = random.Random(7); mix = ["infantry", "archer", "horse", "infantry", "mage", "catapult", "infantry", "archer"] * 2
-    if scene in SPRITES: mix = [scene] * 16
-    if boss: mix = ["boss"] + ["infantry", "archer"] * 8
-    HP = dict(infantry=1, archer=1, mage=2, horse=2, catapult=3); bw = len(SPRITES["boss"][0][0][0])
-    L = ["objs:", f" db 0,122,{32 + rows * 8 * 3 // 4 // 2 * 2},0,1,0,0,240,0,0,0,0,0,0,0,0"]
-    if scene == "crowd": mix = ["post", "post"] + mix
-    for i, n in enumerate(mix[:16]):
-        if n == "post": L.append(" db 255" + ",0" * 15); continue
-        slow = {"infantry": 1, "archer": 1, "mage": 1, "catapult": 3}.get(n, 0); lim = (200 if bw == 48 else 184) if n == "boss" else 228 if n == "catapult" else 236
-        x, y = (104, 40) if n == "boss" else (r.randrange(16, 220, 2), 32 + r.randrange(0, rows * 8 - 70, 2))
-        L.append(f" db {ORDER.index(n)},{x},{y},{r.randrange(8) if n != 'boss' else 2},{r.randrange(4, 20)},{r.randrange(8)},{slow},{lim},{r.randrange(6, 20)},0,0,{HP.get(n, 0)},0,0,0,0")
-    name = {"emperor": "EMPEROR"}.get(scene, scene.upper()); b0 = 18 + (len(name) + 2) // 2
-    k = BOSSES.index(scene) if boss else 0
-    open(f"{out}/scene.inc", "w").write("".join(f"{a} equ {b}\n" for a, b in dict(BOSSID=k + 1 if boss else 0, BOSSCOL=BOSSCOL[k] if boss else 0, BOSSW=(bw + 15) // 8, BARX=b0, BARN=32 - b0).items()))
-    vec = [(round(256 * math.sin(a * math.pi / 8)), round(-256 * math.cos(a * math.pi / 8))) for a in range(16)]
-    L.append("vec16:\n" + "\n".join(f" dw {x},{y}" for x, y in vec)); L.append("arc: db " + ",".join(str(k * (32 - k) // 6) for k in range(33)))
-    L.append("posts: db " + ",".join(map(str, posts)))
-    L.append("dfont: db " + ",".join(str(v << 1) for d in "0123456789" for v in FONT[d]))
-    open(f"{out}/objs.inc", "w").write("\n".join(L) + "\n")
 
 def pack(pic, s, W):
     h, w = len(pic), len(pic[0]); out = bytearray()
@@ -411,4 +314,3 @@ def pack(pic, s, W):
             d = d * 2 + (0 <= sx < w and pic[y][sx] == "#"); m = m * 2 + (not any(ink(sx + a, y + b) for a in (-1, 0, 1) for b in (-1, 0, 1)))
         for b in range(W - 1, -1, -1): out += bytes(((m >> b * 8) & 255, (d >> b * 8) & 255))
     return out
-if __name__ == "__main__": main()

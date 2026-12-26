@@ -132,7 +132,7 @@ def citadel(m, r, y0):
     m[y0 + 5][r.choice((3, 12))] = 10
 # name, boss, tiles, sections, roaming enemies (8), guards, how many roam, frames of light, wait of attacks, harder blows, armour of the boss (of 256), seed
 STAGES = [
- ("THE DUNGEONS", "GARMR", t((BLANK, MAG, 0), (DUST, MAG, 0), (BARS, CYA, ST), (PILLAR, WHI, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (BRICK, MAG, ST), (SLAB, BLU, 0), (WATER, BLU, S1), (BLOCK, MAG, ST), (TORCH, YEL, S1), (CHAIN, CYA, 0), (CRACK, MAG, 0)),
+ ("THE DUNGEONS", "GARMR", t((BLANK, CYA, 0), (DUST, CYA, 0), (BARS, CYA, ST), (PILLAR, WHI, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (BRICK, MAG, ST), (SLAB, CYA, 0), (WATER, BLU, S1), (BLOCK, MAG, ST), (TORCH, YEL, S1), (CHAIN, CYA, 0), (CRACK, CYA, 0)),
   dungeon, [1, 1, 1, 2, 1, 1, 2, 1], (1, 2), 2, 30, 24, -1, 256, 1),
  ("THE BURNING VILLAGE", "STARKADR", t((BLANK, YEL, 0), (DUST, YEL, 0), (STUMP, YEL, ST), (WELL, CYA, S1), (CIRCLE, RED, 0), (BONES, WHI, 0), (HOUSE, YEL, ST), (TUFT, GRN, 0), (BLAZE, RED, S1), (THATCH, RED, ST), (BARREL, YEL, S1), (FENCE, YEL, S1), (EMBER, RED, 0)),
   village, [1, 1, 2, 4, 1, 2, 1, 4], (1, 2, 2), 3, 28, 18, -1, 236, 2),
@@ -148,6 +148,7 @@ STAGES = [
   sanctuary, [3, 4, 3, 2, 4, 1, 3, 2], (3, 2, 3), 4, 22, 5, 1, 148, 7),
  ("THE CITADEL", "THE EMPEROR", t((BLANK, MAG, 0), (DUST, MAG, 0), (STATUE, WHI, ST), (COLUMN, CYA, ST), (CARPET, RED, 0), (BONES, WHI, 0), (BLOCK, MAG, ST), (SLAB, MAG, 0), (WATER, BLU, S1), (BANNER, RED, 0), (TORCH, YEL, S1), (CRACK, MAG, 0), (CHAIN, CYA, 0)),
   citadel, [4, 3, 1, 5, 2, 4, 1, 3], (3, 1, 2), 4, 20, 3, 2, 132, 8)]
+# out of the light things lose their colour; the floor only its brightness: enemies must be seen
 DIM = {GRN: GRN, WHI: CYA, YEL: GRN, MAG: BLU, RED: MAG, CYA: BLU, BLU: BLU}
 FIXED = [e[4] for e in EXTRA]
 def props(k): return [p for _, _, p in STAGES[k][2]] + FIXED
@@ -202,7 +203,7 @@ def tiles(k): return b"".join(bits(p) for p, _, _ in STAGES[k][2])
 def fixed(): return b"".join(bits(e[1]) for e in EXTRA)
 def colours(k):
     """13 dim, 13 lit, 13 properties."""
-    s = STAGES[k][2]; return bytes([DIM[c] for _, c, _ in s] + [64 | c for _, c, _ in s] + [p for _, _, p in s])
+    s = STAGES[k][2]; return bytes([c if not p else DIM[c] for _, c, p in s] + [64 | c for _, c, _ in s] + [p for _, _, p in s])
 if __name__ == "__main__":
     import sys, zlib
     for k in range(8): m, g = level(k); print(k + 1, STAGES[k][0], "guards", sum(v != 255 for v in g), "packs to about", len(zlib.compress(m + g + tiles(k) + colours(k), 9)))

@@ -20,7 +20,11 @@
 WCOLS   equ 32
 WH      equ WROWS*8
 MAPROWS equ 64
+        IF BOSSID
 NSHOT   equ 11
+        ELSE
+NSHOT   equ 8                           ; fewer where the level scrolls: it keeps 16.7 fps
+        ENDIF
 SOLID   equ 1
 TALL    equ 2
 SPECIAL equ 4
@@ -623,7 +627,7 @@ powers: ld hl,flash
         ld a,62
         ld (cloudy),a
         ld hl,.puffs
-        ld b,5
+        ld b,3
 .cp:    push bc
         ld a,(cloudx)
         add a,(hl)
@@ -641,7 +645,7 @@ powers: ld hl,flash
         ld (iy+5),b
         djnz .cp
         ret
-.puffs: db -6,-8, -24,-18, 12,-20, -22,6, 14,4
+.puffs: db -20,-18, 8,-12, -10,4
 
 .run:   ld hl,frozen
         ld a,(hl)
@@ -1090,7 +1094,7 @@ launch: ld iy,shots
         djnz .m
         ret
 ;       kind, speed, life, spins, colour
-shotdef: db K_BOLT,6,40,0,$46
+shotdef: db K_BOLT,6,20,0,$46             ; short range, as in Commando
         db 0,0,0,0,0
         db K_STRAIGHT,5,60,0,$47        ; arrow
         db K_STRAIGHT,4,60,0,$47        ; spear
@@ -1850,7 +1854,7 @@ wizard: xor a
         ld c,a
         call .stop
         jr nz,.nx
-.x equ $+1
+.x equ $+3
         ld (ix+1),0
 .nx:    ld e,(ix+3)
         ld d,0

@@ -160,7 +160,7 @@ def shared_bytes(base):
 END = 0x7FF0; ROOM = max(len(tune_bytes(k, 0x7000, {n: 0x7000 for n in SHARED})) for k in range(len(TUNES))); TUNE = END - ROOM; FIXED = TUNE - len(shared_bytes(0x7000)[0])
 def packed_tune(k): return tune_bytes(k, TUNE, shared_bytes(FIXED)[1])
 def asm(path):
-    d, at = shared_bytes(FIXED); open(path, "w").write(f" ASSERT $ <= {FIXED}\n DISPLAY \"free before the music: \",/D,{FIXED}-$\n org {FIXED}\n db " + "\n db ".join(",".join(map(str, d[i:i + 32])) for i in range(0, len(d), 32)) + f"\nm_ins equ {at['m_ins']}\nm_per equ {at['m_per']}\nTUNE:\nsong_title: ds {ROOM}\nsong_stage equ TUNE\nsong_boss equ TUNE+6\nsong_win equ TUNE+12\n ASSERT TUNE = {TUNE}\n")
+    d, at = shared_bytes(FIXED); open(path, "w").write(f"m_free:\n ASSERT $ <= {FIXED}\n DISPLAY \"free before the music: \",/D,{FIXED}-$\n org {FIXED}\n db " + "\n db ".join(",".join(map(str, d[i:i + 32])) for i in range(0, len(d), 32)) + f"\nm_ins equ {at['m_ins']}\nm_per equ {at['m_per']}\nTUNE:\nsong_title: ds {ROOM}\nsong_stage equ TUNE\nsong_boss equ TUNE+6\nsong_win equ TUNE+12\n ASSERT TUNE = {TUNE}\n")
 def frames(song, count):
     """The registers R0-R13 frame by frame (R13 0: not written): the same steps as music.asm."""
     pats, lists = orders(song); back = [loop(c) for c in TUNES[locate(song)[0]][1][locate(song)[1]]]; pats = {n: encode(p) for n, p in pats.items()}; names = list(INS); speed = 6

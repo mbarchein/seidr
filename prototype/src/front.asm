@@ -174,8 +174,9 @@ f_init: ld hl,walk4                     ; the wizard's own frames again
         ld (akey7),a
         ld (rl5),a
         ld (rl7),a
-        ld (al5),a
+        ld (al5),a                      ; the three lists
         ld (al7),a
+        ld (anew),a
         ld (trect),a
         ld a,(p_roam)
         add a,2

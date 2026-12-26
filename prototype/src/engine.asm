@@ -1637,7 +1637,10 @@ boss_draw: ld ix,objs+16
         jp paint
 
 ; --- HUD: bars and score, on the hidden screen ---------------------------------------------
-hud:    ld hl,hudd
+hud:    ld a,(busy)                     ; not in an update with all the colours to copy: they come in
+        or a                            ; pairs, one for each screen, and so the turns are kept
+        ret nz
+        ld hl,hudd
         ld a,(hl)
         or a
         jr nz,.full
@@ -1882,18 +1885,27 @@ hundred: db 0                           ; updates the counter still flashes
         ASSERT $ <= $7FF0
 
         org $8000
+; The screen drawn is shown on its frame, not when the update ends: meanwhile the next one goes on with
+; all that does not draw, so an update that takes long lives on what the one before has saved.
 main:   ld a,(hold)                     ; tests stop here
         or a
-        jr nz,main
+        jr z,.run
+        call flip_due
+        jr main
+.run:
         ld a,(event)
         or a
+        jr z,.go
+        call flip_wait
+        ld a,(event)
         ld c,a
-        jp nz,events
-        ld hl,tick
+        jp events
+.go:    ld hl,tick
         inc (hl)
-        ld hl,anew
+        ld hl,(apn)
         ld (anewp),hl
         call wizard
+        call flip_due
         ld a,(scr)
         or a
         jr z,.ns
@@ -1905,11 +1917,17 @@ main:   ld a,(hold)                     ; tests stop here
         jr nz,.na
         ld a,h
         or l
-        call z,enter
-.na:    call light
+        jr nz,.na
+        call flip_wait
+        call enter
+.na:    call flip_due
+        call light
         call powers
+        call flip_due
         call objects
+        call flip_due
         call move_shots
+        call flip_wait
         ld a,7
         call page
         call show_window
@@ -1918,37 +1936,50 @@ main:   ld a,(hold)                     ; tests stop here
         call page
         call copy_attrs
         call hud
+        ld a,1
+        ld (drawn),a
+        jr main
+flip_wait: call flip_due
+        ld a,(drawn)
+        or a
+        jr nz,flip_wait
+        ret
+; shows what is drawn, if there is anything and it is time: one update every RATE frames; a late
+; one does not wait, and the next ones make up for it
+flip_due: ld a,(drawn)
+        or a
+        ret z
         ld a,(sync)
         or a
-        jr z,.flip
-.w:     ld a,(frames)                   ; one update every RATE frames; a late one does not
-        ld hl,last                      ; wait, and the next ones make up for it
+        jr z,flip
+        ld a,(frames)
+        ld hl,last
         sub (hl)
         ld hl,rate
         cp (hl)
-        jr nc,.due
-        halt
-        jr .w
-.due:   ld c,a
+        ret c
+        ld c,a
         ld a,(last)
         add a,(hl)
         ld (last),a
         ld a,c
         sub (hl)
         cp 3
-        jr c,.flip
+        jr c,flip
         ld a,(frames)                   ; too late to make up for
         ld (last),a
-.flip:  ld a,(port)
+flip:   ld a,(port)
         xor 8
         ld (port),a
+        xor a
+        ld (drawn),a
         ld a,7
         call page
         ld hl,(updates)
         inc hl
         ld (updates),hl
-        jp main
-
+        ret
+drawn:  db 0
 sync:   db 1
 hold:   db 0
 rate:   db 3
@@ -2992,18 +3023,20 @@ draw_all:
         ld a,$47
         ld bc,$0302
         call z,paint
-        ld ix,shots
+        ld hl,shots
         ld b,NSHOT
-.s:     ld a,(ix+0)
+.s:     ld a,(hl)
         inc a
         jr z,.free
         push bc
-        push ix                         ; (DRAW uses IXL)
-        call draw
+        push hl
+        push hl
         pop ix
+        call draw
+        pop hl
         pop bc
 .free:  ld de,16
-        add ix,de
+        add hl,de
         djnz .s
         ld ix,drake
         ld a,(ix+2)
@@ -3012,19 +3045,6 @@ draw_all:
 ; the rectangles drawn stay with this screen, to be cleaned two updates later
         ld hl,(rnewp)
         ld (hl),255
-        inc hl
-        ld de,rnew
-        or a
-        sbc hl,de
-        ld b,h
-        ld c,l
-        ld hl,rl5
-        ld a,(port)
-        and 8
-        jr nz,$+5
-        ld hl,rl7
-        ex de,hl
-        ldir
         ret
 hcut:   db 0
 
@@ -3182,13 +3202,14 @@ draw:   ld l,(ix+0)
 ; the screen of bank 7 hides the graphic: it goes first to BUFFER
         push hl
         ld a,(wid)
-        add a,a
         ld b,a
         ld h,0
         ld l,h
         push de
         ld d,h
-        ld e,c
+        ld a,c
+        add a,a
+        ld e,a
 .mul:   add hl,de
         djnz .mul
         pop de
@@ -3220,7 +3241,18 @@ draw:   ld l,(ix+0)
 
 ; the graphic DE, C rows, WID bytes wide, at the screen address HL
 blit:   ld (.sp),sp
+        ld a,h                          ; rows to the next line of cells, and the rest
+        cpl
+        and 7
+        inc a
+        ld b,a
         ld a,c
+        sub b
+        jr nc,.rest
+        ld b,c
+        xor a
+.rest:  ld ixl,a
+        ld a,b
         dec de
         dec de
         ex de,hl
@@ -3234,7 +3266,7 @@ blit:   ld (.sp),sp
         ld a,(wid)
         cp 3
         jr c,.w2
-        jr z,.w3
+        jp z,.w3
         cp 7
         jp z,.w7
         jp .w4
@@ -3253,27 +3285,31 @@ blit:   ld (.sp),sp
         or b
         ld (hl),a
         ENDM
-        MACRO WIDTH n
+        MACRO WIDTH n                   ; E rows of this line of cells, IXL those after it
 .loop:  BYTES n
         ld l,d
         inc h
-        ld a,h
-        and 7
-        jr z,.cross
         dec e
         jp nz,.loop
-        jp blit.end
-.cross: ld a,l
+        ld a,ixl
+        or a
+        jp z,blit.end
+        ld e,8
+        sub e
+        jr nc,.more
+        add a,e
+        ld e,a
+        xor a
+.more:  ld ixl,a
+        ld a,l
         add a,32
         ld l,a
         ld d,a
-        jr c,.third
+        jr c,.loop
         ld a,h
         sub 8
         ld h,a
-.third: dec e
-        jp nz,.loop
-        jp blit.end
+        jp .loop
         ENDM
 .w2:    WIDTH 2
 .w3:    WIDTH 3
@@ -3416,12 +3452,9 @@ scroll_step:
         ld de,ring
         add hl,de
         ex de,hl
-        ld bc,(cam)
-        call .row
-        ld bc,(cam)
-        inc c
-.row:   ld a,c
-        and 15
+        ld bc,(cam)                     ; CAM is even: both rows are of the same tiles
+        ld a,c
+        and 14
         add a,a
         add a,low tiles
         ld (.sub),a
@@ -3429,25 +3462,38 @@ scroll_step:
         adc a,0
         ld (.sub+1),a
         call map_row
-        ld a,16
-.t:     ld c,(hl)
-        inc hl
         push hl
-        ld l,c
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
+        exx
+        pop hl                          ; HL' the map
+        exx
+        ld ixl,16
+.t:     exx
+        ld a,(hl)
+        inc l
+        exx
+        rrca                            ; the tile * 32
+        rrca
+        rrca
+        ld l,a
+        and 31
+        ld h,a
+        xor l
+        ld l,a
 .sub equ $+1
         ld bc,0
         add hl,bc
         ldi
         ldi
-        pop hl
-        dec a
-        jr nz,.t
+        ld a,e                          ; the row under this one, in the same page
+        add a,30
+        ld e,a
+        ldi
+        ldi
+        ld a,e
+        sub 32
+        ld e,a
+        dec ixl
+        jp nz,.t
         ret
 map_row:                                ; HL = map + (BC / 16) * 16
         ld a,c
@@ -3509,16 +3555,8 @@ crow_addr:                              ; HL = A * 32
         ret
 
 ; --- the ring to the hidden screen ------------------------------------------------------
-        MACRO COPYLINE
-        DUP 31
-        ldi
-        EDUP
-        ld b,(hl)                       ; a last LDI would carry into D
-        inc hl
-        ex de,hl
-        ld (hl),b
-        ex de,hl
-        ENDM
+; Lines of 32 LDI. The last one takes DE to the next line of cells, and in the last row of a third of the
+; screen into D as well: there the INC D between two lines are made NOP.
 copy_window:
         ld a,(top)
         ld c,a
@@ -3544,12 +3582,21 @@ copy_window:
         sub 8
         ld iyl,a
         ld a,e
-        DUP 7
-        COPYLINE
+        cp $E0
+        jr nz,.fast
+        xor a
+        call .patch
+        ld a,e
+.fast:  DUP 7
+        DUP 32
+        ldi
+        EDUP
         ld e,a
         inc d
         EDUP
-        COPYLINE
+        DUP 32
+        ldi
+        EDUP
         ld e,a
 .next:  add a,32
         ld e,a
@@ -3560,15 +3607,23 @@ copy_window:
         dec ixl
         jp nz,.cell
         ret
-.third: inc d
+.third: ld a,$14                        ; INC D
+        call .patch
         dec ixl
         jp nz,.cell
+        ret
+.patch: ld (.fast+65),a
+        ld (.fast+65+66),a
+        ld (.fast+65+66*2),a
+        ld (.fast+65+66*3),a
+        ld (.fast+65+66*4),a
+        ld (.fast+65+66*5),a
+        ld (.fast+65+66*6),a
         ret
 .slow:  ld a,8
 .sl:    ex af,af'
         push de
-        ld bc,WCOLS
-        ldir
+        call ldi32
         pop de
         inc d
         dec iyl
@@ -3579,22 +3634,23 @@ copy_window:
 .sn:    ex af,af'
         dec a
         jr nz,.sl
-        dec d
         ld a,e
+        cp $E0
+        jr z,$+3
+        dec d
         jp .next
 
 
 ; --- the whole window if it scrolled since this screen was drawn, else what the sprites covered ---
 show_window:
-        ld hl,rnew
-        ld (rnewp),hl
-        ld hl,rl5
+        ld hl,rl5                       ; its old list is read here, then the new one goes over it
         ld de,stamp5
         ld a,(port)
         and 8
         jr nz,$+8
         ld hl,rl7
         ld de,stamp7
+        ld (rnewp),hl
         ld a,(de)
         ld c,a
         ld a,(cam)
@@ -3810,8 +3866,11 @@ copy_attrs:
         ld d,a
         ld a,(hl)
         cp e
-        jr z,$+3
+        ld a,0
+        jr z,$+4
         inc d
+        inc a
+        ld (busy),a
         ld (hl),e
         inc hl
         ld a,(hl)
@@ -3943,7 +4002,7 @@ copy_attrs:
         ld e,b
         ld b,0
         add hl,bc
-        ld (.ht),hl
+        push hl
         ld a,e
         push af
         call crow_addr
@@ -3951,66 +4010,70 @@ copy_attrs:
         add a,$18
         add a,h
         ld h,a
-        ld (.hs),hl
         pop af
+        push hl
         ld de,clit-cdim
         call dimrow0
-        ld (.hl),hl
-.h:
-.ht equ $+1
-        ld a,(0)
-        ld b,a
+        pop de                          ; HL the lit row, DE that of the screen, both at column 0
+        exx
+        pop hl                          ; HL' the widths, D' the column of the light
+        ld a,(wxc)
+        ld d,a
+.h:     ld a,(hl)
+        inc hl
         inc a
         jr z,.skip
-        ld a,(wxc)
+        ld b,a
+        ld a,d
+        inc a
         sub b
         jr nc,$+3
         xor a
-        ld e,a
-        ld a,(wxc)
+        ld e,a                          ; from the column E
+        ld a,d
         add a,b
-        cp 32
+        cp 33
         jr c,$+4
-        ld a,31
+        ld a,32
         sub e
-        inc a
+        ex af,af'                       ; so many
+        ld a,e
+        exx
+        push hl
+        push de
+        ld c,a
+        or l
+        ld l,a
+        ld a,c
+        or e
+        ld e,a
+        ex af,af'
         ld c,a
         ld b,0
-        ld d,b
-        ld hl,(.hs)
-        add hl,de
-        ex de,hl
-        ld hl,(.hl)
-        ld a,e
-        and 31
-        add a,l
-        ld l,a
-        jr nc,$+3
-        inc h
         ldir
-.skip:  ld hl,(.ht)
-        inc hl
-        ld (.ht),hl
-        ld bc,32
-.hs equ $+1
-        ld hl,0
+        pop de
+        pop hl
+        jr .adv
+.skip:  exx
+.adv:   ld bc,32
         add hl,bc
-        ld (.hs),hl
-.hl equ $+1
-        ld hl,0
+        ex de,hl
         add hl,bc
-        ld de,clit+WROWS*32
-        or a
-        sbc hl,de
-        jr c,$+5
-        ld de,clit
-        add hl,de
-        ld (.hl),hl
+        ex de,hl
+        ld a,l
+        cp low (clit+WROWS*32)
+        jr nz,.nw
+        ld a,h
+        cp high (clit+WROWS*32)
+        jr nz,.nw
+        ld hl,clit
+.nw:    exx
         dec ixl
-        jr nz,.h
+        jp nz,.h
+        ASSERT !(cdim & 31)
         ld hl,(anewp)                   ; paint the new cells
         ld (hl),255
-        ld hl,anew
+        ld hl,(apn)
 .p:     ld a,(hl)
         inc a
         jr z,.done
@@ -4033,17 +4096,18 @@ copy_attrs:
         djnz .pr
         ex de,hl
         jr .p
-.done:  call alist
-        ex de,hl
-        ld hl,(anewp)
+.done:  ld hl,ap5                       ; the new list is now that of this screen, and the old one is free
+        ld a,(port)
+        and 8
+        jr nz,$+5
+        ld hl,ap7
+        ld de,(apn)
+        ld c,(hl)
+        ld (hl),e
         inc hl
-        ld bc,anew
-        or a
-        sbc hl,bc
-        push hl
-        pop bc
-        ld hl,anew
-        ldir
+        ld b,(hl)
+        ld (hl),d
+        ld (apn),bc
         ret
 .rows:  ld ixl,a
 .rw:    DUP 32
@@ -4052,11 +4116,11 @@ copy_attrs:
         dec ixl
         jp nz,.rw
         ret
-alist:  ld hl,al5
+alist:  ld hl,(ap5)
         ld a,(port)
         and 8
         ret nz
-        ld hl,al7
+        ld hl,(ap7)
         ret
 ; entry HL: C row, B rows, IXL columns, DE colour cell of the hidden screen; HL next
 acell:  ld c,(hl)
@@ -4104,10 +4168,13 @@ dimrow0: ld hl,ctop                     ; the same, DE = column + offset from CD
 acol:   db 0
 wxc:    db 0
 wyc:    db 0
+busy:   db 0
 wid:    db 0
 rnewp:  dw 0
 anewp:  dw 0
-rnew:   ds 4*NRECT+1
+ap5:    dw al5
+ap7:    dw al7
+apn:    dw anew
 al5:    db 255
         ds 5*NCELL
 al7:    db 255
@@ -4127,6 +4194,11 @@ clit:   ds WROWS*32
 buffer: ds 2*9*48
         ALIGN 256
 ring:   ds 32*WH
+ldi32:  DUP 32
+        ldi
+        EDUP
+        ret
+m_log:                                  ; free, up to $BD00
 rl5     equ $BD00                       ; under the jump of the interrupt; set as a stage begins
         ASSERT rl5+4*NRECT+1 <= $BDBD
 rl7     equ $BF01                       ; over the table of the interrupt, under the stack

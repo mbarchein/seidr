@@ -17,6 +17,7 @@ Tests, against the emulator (independent of each other, they can run at once):
     python3 tools/test_keys.py
     python3 tools/test_tape.py
     python3 tools/measure.py STAGE       # frames an update
+    python3 tools/profile.py STAGE       # T-states of the fight; hot.py STAGE [march] tells where they go
     python3 tools/bot.py STAGE PART      # an automatic player, to balance the difficulty
 
 `tools/stages.py` holds the eight stages: tiles, maps, guards, enemies, difficulty.

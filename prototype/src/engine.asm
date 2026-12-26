@@ -245,8 +245,14 @@ clear_shots:
 light:  ld hl,gtick
         dec (hl)
         ret nz
+        ld a,(arena)
+        or a
         ld a,(p_light)
-        ld (hl),a
+        ld c,a
+        jr z,.g
+        srl c
+        add a,c
+.g:     ld (hl),a
         ld a,2
         ld (hudg),a
         ld hl,glow
@@ -415,235 +421,12 @@ post:   ld a,(ix+2)
         jp z,a_archer
         jp a_mage
 
-; --- what the tile under the feet does ----------------------------------------------------
-; A tile, HL its place in the map, IX the wizard
-special: cp SPIKES
-        jr nz,.n1
-        ld a,7
-        jp hurt
-.n1:    push af
-        push hl
-        xor a                           ; plain floor stays
-        call set_tile
-        ld a,SFX_PICK
-        call sfx
-        pop hl
+; what the tile under the feet does: in bank 4
+special: push af
+        ld a,4
+        call page
         pop af
-        cp PLATE
-        jr z,.plate
-        cp SNARE
-        jr z,.snare
-        cp HORN
-        jr z,.horn
-        cp APPLE
-        jr z,.apple
-        sub POWER1
-        ld e,a
-        ld d,0
-        ld hl,pcount
-        add hl,de
-        ld a,(hl)
-        cp 9
-        jr nc,.pts
-        inc (hl)
-.pts:   ld a,$20
-        jp points
-.snare: ld a,20
-        ld (snared),a
-        ld a,3
-        jp hurt
-.horn:  ld a,8
-        jr .heal
-.apple: ld a,16
-.heal:  ld hl,life
-        add a,(hl)
-        cp LIFE
-        jr c,$+4
-        ld a,LIFE
-        ld (hl),a
-        jr .pts
-.plate: ld a,T_ARROW                    ; two darts, one from each side
-        ld (s_type),a
-        ld a,(ix+1)
-        sub 72
-        jr nc,$+4
-        ld a,20
-        ld b,a
-        ld a,(ix+2)
-        add a,4
-        ld c,a
-        push bc
-        call aimed_bc
-        pop bc
-        ld a,(ix+1)
-        add a,72
-        jr c,.far
-        cp 224
-        jr c,.nf
-.far:   ld a,224
-.nf:    ld b,a
-        jp aimed_bc
-
-; tile A at HL in the map, on the ring and in the colours
-set_tile: ld (hl),a
-        ld c,a
-        ld a,l
-        and 15
-        add a,a
-        ld (.col),a
-        ld de,map
-        or a
-        sbc hl,de
-        ld a,l
-        and $F0
-        ld l,a                          ; HL = height in the level
-        push hl
-        ld l,c
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,tiles
-        add hl,de
-        ex (sp),hl                      ; stack: graphic
-        push hl
-        ld a,(cam)                      ; cell row in the window
-        add a,4
-        rrca
-        rrca
-        rrca
-        and 31
-        ld e,a
-        srl h
-        rr l
-        srl h
-        rr l
-        srl h
-        rr l
-        ld a,(cam+1)
-        ld d,a
-        ld a,(cam)
-        add a,4
-        jr nc,$+3
-        inc d
-        ld a,d
-        and 7
-        rrca
-        rrca
-        rrca
-        or e
-        ld e,a
-        ld a,l
-        sub e
-        ld e,a
-        ld a,c
-        ld d,high tilecol
-        push af
-        call .cell
-        pop af
-        inc e
-        call .cell
-        ld a,255
-        ld (akey5),a
-        ld (akey7),a
-        pop hl
-        ld de,(cam)
-        or a
-        sbc hl,de
-        ld a,h
-        and 7
-        ld h,a
-        cp 7
-        ld c,l                          ; C = y of the first line in the window
-        jr z,.sg                        ; over the top
-        or a
-        jr nz,.out
-        ld a,c
-        cp WH
-        jr nc,.out
-.sg:    pop de                          ; graphic
-        ld a,255
-        ld (trect),a
-        ld b,16
-.ln:    ld a,c
-        cp WH
-        jr nc,.nx
-        ld hl,trect                     ; the rectangle: first y, rows
-        bit 7,(hl)
-        jr z,.has
-        ld (hl),a
-        inc hl
-        ld (hl),0
-        jr .cnt
-.has:   inc hl
-.cnt:   inc (hl)
-        ld hl,top
-        add a,(hl)
-        jr c,.w
-        cp WH
-        jr c,.nw
-.w:     sub WH
-.nw:    call crow_addr
-        ld a,l
-.col equ $+1
-        or 0
-        ld l,a
-        ld a,h
-        add a,high ring
-        ld h,a
-        ld a,(de)
-        ld (hl),a
-        inc hl
-        inc de
-        ld a,(de)
-        ld (hl),a
-        dec de
-.nx:    inc de
-        inc de
-        inc c
-        djnz .ln
-        ld a,(.col)
-        ld (trect+2),a
-        ld a,2
-        ld (tleft),a
-        ret
-.out:   pop de
-        ret
-.cell:  ld b,a                          ; colours of tile A in the window cell row E
-        ld a,e
-        cp WROWS
-        ret nc
-        push de
-        ld hl,ctop
-        add a,(hl)
-        cp WROWS
-        jr c,$+4
-        sub WROWS
-        call crow_addr
-        ld a,(.col)
-        or l
-        ld l,a
-        ld de,cdim
-        add hl,de
-        ex de,hl
-        ld h,high tilecol
-        ld l,b
-        ld a,(hl)
-        ld (de),a
-        inc de
-        ld (de),a
-        dec de
-        set 5,l
-        ld a,(hl)
-        ld hl,clit-cdim
-        add hl,de
-        ld (hl),a
-        inc hl
-        ld (hl),a
-        pop de
-        ret
+        jp f_special
 trect:  db 255,0,0,2,255
 tleft:  db 0
 
@@ -1373,7 +1156,7 @@ boss:   ld a,(frozen)
         call nc,step
         jr c,.end
         ld a,(ix+2)
-        cp 32+WH-50
+        cp 32+WH-54
         jr nc,.end
         cp 34
         jr c,.end
@@ -1444,7 +1227,7 @@ boss:   ld a,(frozen)
         ret nz
         call rnd
         and 15
-        add a,30
+        add a,42
         ld (ix+8),a
         ld hl,(bptr)
         ld a,(hl)
@@ -1568,6 +1351,209 @@ boss:   ld a,(frozen)
         pop bc
         djnz .wl
         ret
+
+; the enemy IY is dead
+kill:   push ix
+        push iy
+        pop ix
+        ld a,(ix+9)
+        cp 4
+        jr nz,.r
+        ld (ix+0),255
+        jr .p
+.r:     push hl
+        call .soul
+        call respawn
+        pop hl
+        jr .q
+.p:     call .soul
+.q:     pop ix
+        ld a,$50
+        jp points
+.soul:  ld a,SFX_BLAST
+        call sfx
+        ld a,(ix+2)
+        add a,4
+        cp 34
+        ret c
+        ld c,a
+        ld a,(ix+1)
+        add a,2
+        ld b,a
+        ld a,T_SOUL
+        jp still
+bossdmg: ld b,a                         ; the boss loses A, less the harder it is
+        ld hl,(p_dmg)
+        ex de,hl
+        ld hl,0
+.m:     add hl,de
+        djnz .m
+        ex de,hl
+        ld hl,(bossf)                   ; L = fraction
+        ld a,(bosshp)
+        ld h,a
+        or a
+        ret z
+        sbc hl,de
+        jr c,.z
+        ld a,l
+        ld (bossf),a
+        ld a,h
+        ld (bosshp),a
+        or a
+        jr z,.z
+        ld a,2
+        ld (hudg),a
+        ret
+.z:     xor a
+        ld (bosshp),a
+        ld (bcnt),a
+        ld hl,(objs+16+1)
+        ld (bpos),hl
+        ld a,255
+        ld (objs+16),a
+        ld a,60
+        ld (fin),a
+        ld a,1
+        ld (finev),a
+        ld a,8
+        ld (flash),a
+        push ix
+        call clear_shots
+        ld hl,slay
+        call foes
+        pop ix
+        xor a
+        ld (nspr),a
+        ld a,$99
+        call points
+        jp redraw
+respawn: call rnd                       ; back at the top, perhaps another one
+        and 7
+        ld e,a
+        ld d,0
+        ld hl,p_mix
+        add hl,de
+        ld a,(hl)
+        ld (ix+0),a
+        ld e,a
+        ld hl,slows-1
+        add hl,de
+        ld a,(hl)
+        ld (ix+6),a
+        ld a,236
+        ld (ix+7),a
+        call rnd
+        and $7E
+        add a,56
+        ld (ix+1),a
+        ld (ix+2),14
+        ld (ix+3),4
+        ld (ix+9),0
+        ld (ix+12),0
+        ld l,(ix+0)
+        ld h,0
+        ld de,hits-1
+        add hl,de
+        ld a,(hl)
+        ld (ix+11),a
+reload: ld l,(ix+0)                     ; until the next attack
+        ld h,0
+        ld de,waits-1
+        add hl,de
+        call rnd
+        and 31
+        cp (hl)
+        jr c,$+3
+        rrca
+        add a,(hl)
+        ld hl,p_wait
+        add a,(hl)
+        ld (ix+8),a
+        ret
+slows:  db 1,1,1,0,3
+hits:   db 1,1,2,3,5
+;       lancer, archer, mage, rider, catapult (in its own steps)
+waits:  db 34,16,24,46,9
+
+; what the boss leaves uncovered since it was drawn on this screen, HL = its rectangle there
+boss_edges: ld b,(hl)
+        inc hl
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,(objs+16+2)
+        sub 32
+        sub b
+        jr z,.side
+        push de
+        jr c,.up
+        cp 48
+        jr c,$+4
+        ld a,48
+        ld c,a                          ; it went down: the rows above
+        push bc
+        jr .t
+.up:    neg
+        cp 48
+        jr c,$+4
+        ld a,48
+        ld c,a
+        push bc
+        ld a,b
+        add a,48
+        sub c
+        ld b,a
+.t:     call copy_rect
+        pop bc
+        pop de
+.side:  ld a,(objs+16+1)
+        rrca
+        rrca
+        rrca
+        and 31
+        sub e
+        ret z
+        jr c,.left
+        cp d
+        jr c,$+3
+        ld a,d
+        ld d,a
+        jr .c
+.left:  neg
+        cp d
+        jr c,$+3
+        ld a,d
+        ld h,a
+        ld a,e
+        add a,d
+        sub h
+        ld e,a
+        ld d,h
+.c:     ld c,48
+        jp copy_rect
+boss_draw: ld ix,objs+16
+        ld a,(ix+0)
+        cp T_BOSS
+        ret nz
+        call draw
+        ld ix,objs+16
+        ld a,(ix+9)                     ; white while it prepares its rush
+        dec a
+        ld a,(b_col)
+        jr nz,$+4
+        ld a,$47
+        ld e,a
+        ld a,(frozen)
+        or a
+        ld a,e
+        jr z,$+4
+        ld a,$45
+        ld hl,b_w
+        ld c,(hl)
+        ld b,7
+        jp paint
 
 ; --- HUD: bars and score, on the hidden screen ---------------------------------------------
 hud:    ld hl,hudd
@@ -2252,7 +2238,11 @@ hurt:   ld l,a
         jr z,.dead
         jr c,.dead
         ld (life),a
+        ld a,(arena)                    ; updates are shorter there
+        or a
         ld a,20
+        jr z,$+4
+        ld a,32
         ld (inv),a
         jp redraw
 .dead:  xor a
@@ -2439,129 +2429,6 @@ object: ld a,(ix+0)
         ret nc
         dec a
         ret
-; the enemy IY is dead
-kill:   push ix
-        push iy
-        pop ix
-        ld a,(ix+9)
-        cp 4
-        jr nz,.r
-        ld (ix+0),255
-        jr .p
-.r:     push hl
-        call .soul
-        call respawn
-        pop hl
-        jr .q
-.p:     call .soul
-.q:     pop ix
-        ld a,$50
-        jp points
-.soul:  ld a,SFX_BLAST
-        call sfx
-        ld a,(ix+2)
-        add a,4
-        cp 34
-        ret c
-        ld c,a
-        ld a,(ix+1)
-        add a,2
-        ld b,a
-        ld a,T_SOUL
-        jp still
-bossdmg: ld b,a                         ; the boss loses A, less the harder it is
-        ld hl,(p_dmg)
-        ex de,hl
-        ld hl,0
-.m:     add hl,de
-        djnz .m
-        ex de,hl
-        ld hl,(bossf)                   ; L = fraction
-        ld a,(bosshp)
-        ld h,a
-        or a
-        ret z
-        sbc hl,de
-        jr c,.z
-        ld a,l
-        ld (bossf),a
-        ld a,h
-        ld (bosshp),a
-        or a
-        jr z,.z
-        ld a,2
-        ld (hudg),a
-        ret
-.z:     xor a
-        ld (bosshp),a
-        ld (bcnt),a
-        ld hl,(objs+16+1)
-        ld (bpos),hl
-        ld a,255
-        ld (objs+16),a
-        ld a,60
-        ld (fin),a
-        ld a,1
-        ld (finev),a
-        ld a,8
-        ld (flash),a
-        push ix
-        call clear_shots
-        ld hl,slay
-        call foes
-        pop ix
-        xor a
-        ld (nspr),a
-        ld a,$99
-        call points
-        jp redraw
-respawn: call rnd                       ; back at the top, perhaps another one
-        and 7
-        ld e,a
-        ld d,0
-        ld hl,p_mix
-        add hl,de
-        ld a,(hl)
-        ld (ix+0),a
-        ld e,a
-        ld hl,slows-1
-        add hl,de
-        ld a,(hl)
-        ld (ix+6),a
-        ld a,236
-        ld (ix+7),a
-        call rnd
-        and $7E
-        add a,56
-        ld (ix+1),a
-        ld (ix+2),14
-        ld (ix+3),4
-        ld (ix+9),0
-        ld (ix+12),0
-        ld l,(ix+0)
-        ld h,0
-        ld de,hits-1
-        add hl,de
-        ld a,(hl)
-        ld (ix+11),a
-reload: ld l,(ix+0)                     ; until the next attack
-        ld h,0
-        ld de,waits-1
-        add hl,de
-        call rnd
-        and 31
-        cp (hl)
-        jr c,$+3
-        rrca
-        add a,(hl)
-        ld hl,p_wait
-        add a,(hl)
-        ld (ix+8),a
-        ret
-slows:  db 1,1,1,0,3
-hits:   db 1,1,2,3,5
-;       lancer, archer, mage, rider, catapult (in its own steps)
-waits:  db 34,16,24,46,9
 ; a step of a trooper: a solid tile turns him, unless he came out of one
 stepw:  ld l,(ix+1)
         ld h,(ix+2)
@@ -3021,6 +2888,7 @@ back:   ld a,(port)
 
 ; --- sprites on the ring ------------------------------------------------------------------------
 draw_all:
+        call boss_draw                  ; the first: it wipes what is under it
         ld a,(nspr)
         or a
         jr z,.wiz
@@ -3040,29 +2908,13 @@ draw_all:
         ld a,(ix+0)
         inc a
         jr z,.nb
+        cp T_BOSS+1
+        jr z,.nb
         ld a,(ix+12)
         ld (hcut),a
         push ix
         call draw
         pop ix
-        ld a,(ix+0)
-        cp T_BOSS
-        jr nz,.nb
-        ld a,(ix+9)                     ; white while it prepares its rush
-        dec a
-        ld a,(b_col)
-        jr nz,$+4
-        ld a,$47
-        ld e,a
-        ld a,(frozen)
-        or a
-        ld a,e
-        jr z,$+4
-        ld a,$45
-        ld hl,b_w
-        ld c,(hl)
-        ld b,7
-        call paint
 .nb:
         pop hl
         ld de,-16
@@ -3134,6 +2986,7 @@ draw:   ld l,(ix+0)
         ld de,types
         add hl,de
         ld a,(hl)
+        ld (.bank),a
         call page
         inc l
         ld a,(hcut)
@@ -3263,8 +3116,17 @@ draw:   ld l,(ix+0)
         call back
         or h
         ld h,a
-        cp $80
-        jr c,blit                       ; the screen of bank 5: the graphic can be read in place
+        rla                             ; the screen of bank 5: the graphic can be read in place
+        jr c,.far
+        ld a,c
+        cp 48                           ; only the boss is so tall
+        jp nz,blit
+        jp compose
+.far:
+.bank equ $+1
+        ld a,0
+        cp 7                            ; and so can those that share the bank of the other
+        jp z,blit
 
 ; the screen of bank 7 hides the graphic: it goes first to BUFFER
         push hl
@@ -3301,6 +3163,9 @@ draw:   ld l,(ix+0)
         pop hl
 .rows equ $+1
         ld c,0
+        ld a,c
+        cp 48
+        jp z,compose
 
 ; the graphic DE, C rows, WID bytes wide, at the screen address HL
 blit:   ld (.sp),sp
@@ -3321,7 +3186,6 @@ blit:   ld (.sp),sp
         jr z,.w3
         cp 7
         jp z,.w7
-        jp nc,.w9
         jp .w4
         MACRO BYTES n
         DUP n-1
@@ -3364,7 +3228,110 @@ blit:   ld (.sp),sp
 .w3:    WIDTH 3
 .w4:    WIDTH 4
 .w7:    WIDTH 7
-.w9:    WIDTH 9
+.end:
+.sp equ $+1
+        ld sp,0
+        ret
+
+; the boss, 48 rows, at the screen address HL: background, mask and drawing in one go, so
+; that nobody has to clean under it (BOSS_EDGES). It is the first thing drawn.
+compose: ld (.sp),sp
+        ld (.scr),hl
+        ld a,(objs+16+2)                ; ring line
+        sub 32
+        ld hl,top
+        add a,(hl)
+        jr c,.wr
+        cp WH
+        jr c,.nw
+.wr:    sub WH
+.nw:    ld c,a
+        call crow_addr
+        ld a,(objs+16+1)
+        rrca
+        rrca
+        rrca
+        and 31
+        ld (.col),a
+        or l
+        ld l,a
+        ld a,h
+        add a,high ring
+        ld h,a
+        ld a,WH
+        sub c
+        ld ixh,a                        ; rows before the ring wraps
+        ld ixl,48
+        ex de,hl                        ; DE = ring
+        dec hl
+        dec hl
+        ld a,(wid)
+        ld (.w1),a
+        ld (.w2),a
+        cp 9
+        di
+        ld sp,hl                        ; as in BLIT: BC always holds the last word read
+        pop bc
+        ei
+.scr equ $+1
+        ld hl,0
+        jr nz,.seven
+        ld a,low .nine
+        ld (.go+1),a
+        ld a,high .nine
+        ld (.go+2),a
+        jp .nine
+.seven: ld a,low .sev
+        ld (.go+1),a
+        ld a,high .sev
+        ld (.go+2),a
+        jp .sev
+        MACRO MIX
+        pop bc
+        ld a,(de)
+        and c
+        or b
+        ld (hl),a
+        inc e
+        inc l
+        ENDM
+.nine:  MIX
+        MIX
+.sev:   DUP 7
+        MIX
+        EDUP
+        dec ixl
+        jr z,.end
+        ld a,e                          ; next line of the ring
+.w1 equ $+1
+        sub 0
+        add a,32
+        ld e,a
+        jr nc,$+3
+        inc d
+        dec ixh
+        jr nz,.same
+        ld d,high ring
+.col equ $+1
+        ld e,0
+.same:  ld a,l
+.w2 equ $+1
+        sub 0
+        ld l,a
+        inc h
+        ld a,h
+        and 7
+.go:    jp nz,.sev
+        ld a,l
+        add a,32
+        ld l,a
+        jr c,.jump
+        ld a,h
+        sub 8
+        ld h,a
+.jump:  ld a,1
+        or a
+        jr .go
 .end:
 .sp equ $+1
         ld sp,0
@@ -3583,7 +3550,20 @@ show_window:
         ld (de),a
         cp c
         jp nz,copy_window
-        call copy_list
+        ld a,(objs+16)                  ; the boss paints its own background
+        cp T_BOSS
+        jr nz,.list
+        inc hl
+        ld a,(hl)
+        dec hl
+        cp 48
+        jr nz,.list
+        push hl
+        call boss_edges
+        pop hl
+        ld de,4
+        add hl,de
+.list:  call copy_list
         ld hl,tleft                     ; a tile that changed: both screens copy it
         ld a,(hl)
         or a
@@ -3889,19 +3869,46 @@ copy_attrs:
         djnz .ur
         pop hl
         ret
-.halo:  ld a,(wyc)
+.halo:  ld a,(wyc)                      ; eleven rows, those in the window
+        ld c,0
         sub 5
+        jr nc,.hin
+        neg
         ld c,a
-        ld ixl,11
-        ld de,(halop)
-.h:     push de
-        ld a,(de)
+        xor a
+.hin:   ld b,a
+        ld a,11
+        sub c
+        ld e,a
+        ld a,WROWS
+        sub b
+        cp e
+        jr c,$+3
+        ld a,e
+        ld ixl,a
+        ld hl,(halop)
+        ld e,b
+        ld b,0
+        add hl,bc
+        ld (.ht),hl
+        ld a,e
+        push af
+        call crow_addr
+        call back
+        add a,$18
+        add a,h
+        ld h,a
+        ld (.hs),hl
+        pop af
+        ld de,clit-cdim
+        call dimrow0
+        ld (.hl),hl
+.h:
+.ht equ $+1
+        ld a,(0)
         ld b,a
         inc a
         jr z,.skip
-        ld a,c
-        cp WROWS
-        jr nc,.skip
         ld a,(wxc)
         sub b
         jr nc,$+3
@@ -3914,31 +3921,38 @@ copy_attrs:
         ld a,31
         sub e
         inc a
-        ld b,a
-        push bc
-        ld a,c
-        call dimrow0
-        push de
-        ld de,clit-cdim
-        add hl,de
-        pop de
-        push hl
-        ld a,c
-        call crow_addr
-        add hl,de
-        call back
-        add a,$18
-        add a,h
-        ld h,a
-        ex de,hl
-        pop hl
-        ld c,b
+        ld c,a
         ld b,0
+        ld d,b
+        ld hl,(.hs)
+        add hl,de
+        ex de,hl
+        ld hl,(.hl)
+        ld a,e
+        and 31
+        add a,l
+        ld l,a
+        jr nc,$+3
+        inc h
         ldir
-        pop bc
-.skip:  pop de
-        inc de
-        inc c
+.skip:  ld hl,(.ht)
+        inc hl
+        ld (.ht),hl
+        ld bc,32
+.hs equ $+1
+        ld hl,0
+        add hl,bc
+        ld (.hs),hl
+.hl equ $+1
+        ld hl,0
+        add hl,bc
+        ld de,clit+WROWS*32
+        or a
+        sbc hl,de
+        jr c,$+5
+        ld de,clit
+        add hl,de
+        ld (.hl),hl
         dec ixl
         jr nz,.h
         ld hl,(anewp)                   ; paint the new cells
@@ -4041,8 +4055,6 @@ wyc:    db 0
 wid:    db 0
 rnewp:  dw 0
 anewp:  dw 0
-rl7:    db 255
-        ds 4*NRECT
 rnew:   ds 4*NRECT+1
 al5:    db 255
         ds 5*NCELL
@@ -4065,6 +4077,8 @@ buffer: ds 2*9*48
 ring:   ds 32*WH
 rl5     equ $BD00                       ; under the jump of the interrupt; set as a stage begins
         ASSERT rl5+4*NRECT+1 <= $BDBD
+rl7     equ $BF01                       ; over the table of the interrupt, under the stack
+        ASSERT rl7+4*NRECT+1 <= $BF80
         ASSERT $ <= $BD00
         DISPLAY "end of the buffer: ",buffer+864
         DISPLAY "free in bank 2: ",/D,$BD00-$,", before the ring ",/D,ring-buffer-864

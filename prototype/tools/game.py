@@ -3,7 +3,7 @@ import math, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import art as A, bosses as BS, stages as ST
 out = sys.argv[1]; put = lambda n, d: open(f"{out}/{n}", "wb").write(d); txt = lambda n, s: open(f"{out}/{n}", "w").write(s)
-FRONT_ROOM = 3300
+FRONT_ROOM = 3700
 # --- graphics ready to draw, by bank; the boss of each stage is made in bank 6 as it begins
 old = A.base(out, 32, 22, "crowd"); S = A.SPRITES
 S["catapult"] = [[d[0], d[1], d[1]] for d in S["catapult"]]; S["boss"] = None

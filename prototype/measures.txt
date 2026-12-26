@@ -1,9 +1,14 @@
-Frames of 1/50 s an update (tools/measure.py STAGE, ZEsarUX 13.0; 3.00 is 16.7 fps;
-the figures vary by about 2 % between runs). Window 256x176, music and sounds.
+Frames of 1/50 s an update (tools/measure.py STAGE, ZEsarUX 13.0): 3.00 is 16.7 updates
+a second, 2.00 is 25. The figures vary by about 2 % between runs. Window 256x176, music
+and sounds. The march aims at 3 frames; the fight with the boss, which does not scroll, at 2.
 
 stage                          1     2     3     4     5     6     7     8
-always scrolling and firing  3.01  3.02  3.02  3.01  3.05  3.05  3.06  3.03
-boss, firing                 2.99  2.99  3.01  3.01  2.99  3.01  3.01  3.01
+always scrolling and firing  3.00  3.01  3.01  3.01  3.03  3.05  3.03  3.03
+boss, firing                 2.00  2.09  2.00  2.06  2.46  2.00  2.20  2.01
+
+The fight, T-states an update, firing, without waiting (two frames: 141,816):
+before                       130k  165k  129k  148k  178k  149k  163k  144k
+now                          120k  157k  122k  133k  177k  136k  159k  127k
 
 T-states an update, six enemies, without waiting for the frame (three frames: 212,724):
 

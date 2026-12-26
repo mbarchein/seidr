@@ -128,6 +128,8 @@ f_init: ld hl,vars
         ldir
         ld a,2
         ld (hudd),a
+        ld a,3
+        ld (rate),a
         ld a,8
         ld (eslots),a
         ld a,LIFE
@@ -163,8 +165,11 @@ f_init: ld hl,vars
         ld (stamp5),a
         ld (stamp7),a
         ld hl,shots
-        ld b,NSHOT+7
+        ld b,NSHOT
         ld de,16
+        call vacate
+        ld hl,objs
+        ld b,7
         call vacate
         ld hl,wizard0
         ld de,objs
@@ -213,7 +218,9 @@ f_init: ld hl,vars
 wizard0: db 0,122,32+130,0,1,0,0,240,0,0,0,0,0,0,0,0
 boss0:  db T_BOSS,104,40,2,14,0,0,200,40,0,0,0,0,0,0,0
 ; the top of the level: the boss
-f_enter: ld a,1
+f_enter: ld a,2                         ; nothing scrolls here: 25 updates a second
+        ld (rate),a
+        ld a,1
         ld (arena),a
         ld a,11
         ld (eslots),a
@@ -266,6 +273,236 @@ f_enter: ld a,1
         sub 8
         ld (b_src),a
         jp f_boss
+
+; --- what the tile under the feet does ----------------------------------------------------
+; A tile, HL its place in the map, IX the wizard
+f_special: cp SPIKES
+        jr nz,.n1
+        ld a,7
+        jp hurt
+.n1:    push af
+        push hl
+        xor a                           ; plain floor stays
+        call set_tile
+        ld a,SFX_PICK
+        call sfx
+        pop hl
+        pop af
+        cp PLATE
+        jr z,.plate
+        cp SNARE
+        jr z,.snare
+        cp HORN
+        jr z,.horn
+        cp APPLE
+        jr z,.apple
+        sub POWER1
+        ld e,a
+        ld d,0
+        ld hl,pcount
+        add hl,de
+        ld a,(hl)
+        cp 9
+        jr nc,.pts
+        inc (hl)
+.pts:   ld a,$20
+        jp points
+.snare: ld a,20
+        ld (snared),a
+        ld a,3
+        jp hurt
+.horn:  ld a,8
+        jr .heal
+.apple: ld a,16
+.heal:  ld hl,life
+        add a,(hl)
+        cp LIFE
+        jr c,$+4
+        ld a,LIFE
+        ld (hl),a
+        jr .pts
+.plate: ld a,T_ARROW                    ; two darts, one from each side
+        ld (s_type),a
+        ld a,(ix+1)
+        sub 72
+        jr nc,$+4
+        ld a,20
+        ld b,a
+        ld a,(ix+2)
+        add a,4
+        ld c,a
+        push bc
+        call aimed_bc
+        pop bc
+        ld a,(ix+1)
+        add a,72
+        jr c,.far
+        cp 224
+        jr c,.nf
+.far:   ld a,224
+.nf:    ld b,a
+        jp aimed_bc
+
+; tile A at HL in the map, on the ring and in the colours
+set_tile: ld (hl),a
+        ld c,a
+        ld a,l
+        and 15
+        add a,a
+        ld (.col),a
+        ld de,map
+        or a
+        sbc hl,de
+        ld a,l
+        and $F0
+        ld l,a                          ; HL = height in the level
+        push hl
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,tiles
+        add hl,de
+        ex (sp),hl                      ; stack: graphic
+        push hl
+        ld a,(cam)                      ; cell row in the window
+        add a,4
+        rrca
+        rrca
+        rrca
+        and 31
+        ld e,a
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,(cam+1)
+        ld d,a
+        ld a,(cam)
+        add a,4
+        jr nc,$+3
+        inc d
+        ld a,d
+        and 7
+        rrca
+        rrca
+        rrca
+        or e
+        ld e,a
+        ld a,l
+        sub e
+        ld e,a
+        ld a,c
+        ld d,high tilecol
+        push af
+        call .cell
+        pop af
+        inc e
+        call .cell
+        ld a,255
+        ld (akey5),a
+        ld (akey7),a
+        pop hl
+        ld de,(cam)
+        or a
+        sbc hl,de
+        ld a,h
+        and 7
+        ld h,a
+        cp 7
+        ld c,l                          ; C = y of the first line in the window
+        jr z,.sg                        ; over the top
+        or a
+        jr nz,.out
+        ld a,c
+        cp WH
+        jr nc,.out
+.sg:    pop de                          ; graphic
+        ld a,255
+        ld (trect),a
+        ld b,16
+.ln:    ld a,c
+        cp WH
+        jr nc,.nx
+        ld hl,trect                     ; the rectangle: first y, rows
+        bit 7,(hl)
+        jr z,.has
+        ld (hl),a
+        inc hl
+        ld (hl),0
+        jr .cnt
+.has:   inc hl
+.cnt:   inc (hl)
+        ld hl,top
+        add a,(hl)
+        jr c,.w
+        cp WH
+        jr c,.nw
+.w:     sub WH
+.nw:    call crow_addr
+        ld a,l
+.col equ $+1
+        or 0
+        ld l,a
+        ld a,h
+        add a,high ring
+        ld h,a
+        ld a,(de)
+        ld (hl),a
+        inc hl
+        inc de
+        ld a,(de)
+        ld (hl),a
+        dec de
+.nx:    inc de
+        inc de
+        inc c
+        djnz .ln
+        ld a,(.col)
+        ld (trect+2),a
+        ld a,2
+        ld (tleft),a
+        ret
+.out:   pop de
+        ret
+.cell:  ld b,a                          ; colours of tile A in the window cell row E
+        ld a,e
+        cp WROWS
+        ret nc
+        push de
+        ld hl,ctop
+        add a,(hl)
+        cp WROWS
+        jr c,$+4
+        sub WROWS
+        call crow_addr
+        ld a,(.col)
+        or l
+        ld l,a
+        ld de,cdim
+        add hl,de
+        ex de,hl
+        ld h,high tilecol
+        ld l,b
+        ld a,(hl)
+        ld (de),a
+        inc de
+        ld (de),a
+        dec de
+        set 5,l
+        ld a,(hl)
+        ld hl,clit-cdim
+        add hl,de
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        pop de
+        ret
 
 ; packed thing A, to the ring or to DE
 blob:   ld de,ring

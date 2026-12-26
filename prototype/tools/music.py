@@ -2,7 +2,7 @@
 """Soundtrack: a theme for each stage, its black metal version for the boss and its triumph.
 music.py asm OUT            what stays in memory (src/music.asm): instruments, notes, drums
 music.py wav OUT SONG [S]   what the player outputs, S seconds of it, through a model of the AY
-Songs: title, stage0 to stage7, boss0 to boss7, win0 to win7. The three of a stage are one tune: they share
+Songs: title, stage0 to stage7, boss0 to boss7, win0 to win7, over. The three of a stage are one tune: they share
 its patterns, and the order lists change instrument, key, tempo and the way of picking the notes.
 Pattern: "D4:8" (rows), "-:4" rest, "!voice" instrument. Order list: patterns and "s8" frames a row,
 "!voice" instrument, "+12" key, "*" each row strikes the note again, "." no longer.
@@ -87,6 +87,9 @@ for k, (pats, songs) in enumerate(TUNES):                        # the triumph: 
 TUNES.append(tune(dict(ch1="-:4 D3:6 F3:2 E3:2 D3:2", ch2="C3:4 D3:8 -:4", ch3="-:4 A3:4 G3:2 F3:2 G3:2 E3:2", ch4="F3:3 Eb3:1 D3:8 -:4", co1="A3:6 A3:2 Bb3:4 A3:4", co2="G3:4 F3:4 G3:2 Eb3:2 D3:4", co3="D4:6 C4:2 Bb3:4 A3:4", co4="G3:4 Bb3:4 A3:8",
                        lu1="D3:12 Eb3:4", lu2="F3:8 Eb3:4 D3:4", b1="D2:6 D2:2 D2:4 D2:2 Eb2:2", b2="D2:3 D2:3 D2:2 F2:3 Eb2:3 D2:2", b3="D2:4 D2:4 C2:4 D2:2 Eb2:2"),
     title=("s9 hush hush d1 d1 d2 d1 d2 d1 d2 d1 d2 d1", "!lur lu1 lu2 !voice ch1 ch2 ch3 ch4 !lur lu1 lu2 !choir co1 co2 co3 co4", "!throat b1 b1 b1 b2 !growl b3 !throat b2 b1 b2 !growl b3 !throat b2 !growl b3 !throat b2")))
+# the end of the game: a dirge in D phrygian, a toll and the voices of the dead
+TUNES.append(tune(dict(o1="A3:6 G3:2 F3:4 E3:4", o2="F3:4 Eb3:4 D3:8", o3="D4:4 C4:4 Bb3:4 A3:4", o4="G3:4 Eb3:4 D3:8", b1="D2:8 C2:8", b2="Bb1:8 D2:8", c1=hits("D......D ........"), c2=hits("D..d.... b...r...")),
+    over=("s9 c1 c1 c2 c2 c1 c1", "!bell o1 o2 !choir o3 o4 !voice o1 o2", "!throat b1 b2 b1 b2 b1 b2")))
 def note(s):
     n = s[:-1]; return NAMES[n] + 12 * (int(s[-1]) - 1)
 def encode(text):
@@ -114,10 +117,10 @@ def order(text):
         elif x[0] == "!": o.append((4, list(INS).index(x[1:])))
         else: o.append(x)
     return o
-def locate(song): return (8, "title") if song == "title" else (int(song[-1]), song[:-1])
+def locate(song): return (8, "title") if song == "title" else (9, "over") if song == "over" else (int(song[-1]), song[:-1])
 def orders(song):
     k, kind = locate(song); pats, songs = TUNES[k]; return {**SHARED, **pats}, [order(c) for c in songs[kind]]
-SONGS = ["title"] + [f"{n}{k}" for n in ("stage", "boss", "win") for k in range(8)]
+SONGS = ["title"] + [f"{n}{k}" for n in ("stage", "boss", "win") for k in range(8)] + ["over"]
 for _s in SONGS:
     _p, _o = orders(_s); _r = [[rows(_p[x]) for x in c if isinstance(x, str)] for c in _o]; assert _r[0] == _r[1] == _r[2], (_s, _r)
 # --- memory: the tune of the stage is unpacked at TUNE, what never changes ends there
@@ -140,7 +143,7 @@ def shared_bytes(base):
     at["m_ins"] = base + len(out)
     for vol, arp, *rest in INS.values(): out += tab[tuple(vol)].to_bytes(2, "little") + tab[(*arp, 128)].to_bytes(2, "little") + bytes(x & 255 for x in rest)
     at["m_per"] = base + len(out); return out + b"".join(p.to_bytes(2, "little") for p in PER), at
-END = 0x7FF0; ROOM = max(len(tune_bytes(k, 0x7000, {n: 0x7000 for n in SHARED})) for k in range(9)); TUNE = END - ROOM; FIXED = TUNE - len(shared_bytes(0x7000)[0])
+END = 0x7FF0; ROOM = max(len(tune_bytes(k, 0x7000, {n: 0x7000 for n in SHARED})) for k in range(10)); TUNE = END - ROOM; FIXED = TUNE - len(shared_bytes(0x7000)[0])
 def packed_tune(k): return tune_bytes(k, TUNE, shared_bytes(FIXED)[1])
 def asm(path):
     d, at = shared_bytes(FIXED); open(path, "w").write(f" ASSERT $ <= {FIXED}\n DISPLAY \"free before the music: \",/D,{FIXED}-$\n org {FIXED}\n db " + "\n db ".join(",".join(map(str, d[i:i + 32])) for i in range(0, len(d), 32)) + f"\nm_ins equ {at['m_ins']}\nm_per equ {at['m_per']}\nTUNE:\nsong_title: ds {ROOM}\nsong_stage equ TUNE\nsong_boss equ TUNE+6\nsong_win equ TUNE+12\n ASSERT TUNE = {TUNE}\n")
@@ -222,4 +225,4 @@ if __name__ == "__main__":
     elif sys.argv[1] == "wav": render(*sys.argv[2:])
     else:
         for s in SONGS: frames(s, length(s) + 50); print(s, round(length(s) / 50, 1), "s")
-        print("tunes", [len(packed_tune(k)) for k in range(9)], "room", ROOM, "fixed", TUNE - FIXED)
+        print("tunes", [len(packed_tune(k)) for k in range(10)], "room", ROOM, "fixed", TUNE - FIXED)

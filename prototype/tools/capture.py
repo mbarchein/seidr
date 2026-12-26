@@ -1,5 +1,5 @@
 """capture.py stage|boss K, capture.py win K, or capture.py power NAME...: animations of the game, build/game/v_*.png.
-capture.py title: the title screen, build/game/title.png."""
+capture.py fall: the death of the wizard, v_fall.png; over K: of the last one, v_over.png. capture.py title: the title screen, build/game/title.png."""
 import sys, time
 from zx import Spectrum, symbols, save_apng
 D = "build/game/"; what = sys.argv[1]; N = "game" if what == "title" else "engine"; s = symbols(f"{D}{N}.sym"); zx = Spectrum(f"{D}{N}.sna", 10700); p = lambda n, *v: zx.poke(s[n], list(v))
@@ -20,6 +20,8 @@ def duel(i):
 try:
     time.sleep(1.2)
     if what == "title": time.sleep(3); save_apng([zx.visible_screen(s["port"])], D + "title.png")
+    elif what == "fall": begin(0, 1500); time.sleep(1.5); p("lives", 3); p("life", 0); p("lives", 2); p("inv", 4); p("finev", 3); p("fin", s["FALLING"]); record("fall", 45)
+    elif what == "over": k = int(sys.argv[2]); begin(k, 188 if k else 1500); p("force", int(k > 0)); time.sleep(1.5); p("force", 0); p("souls", 0x47); p("life", 0); p("lives", 0); p("inv", 4); p("finev", 3); p("fin", s["FALLING"]); record("over", 100)
     elif what == "stage": k = int(sys.argv[2]); begin(k, 1700); record(f"stage{k + 1}", 90, walk)
     elif what == "boss": k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(.6); record(f"boss{k + 1}", 80, duel)
     elif what == "win":

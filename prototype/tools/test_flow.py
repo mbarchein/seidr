@@ -19,11 +19,15 @@ try:
         check("the title waits", not running()); space(); check("space begins stage 1", until(running) and g("stage") == 0 and g("lives") == 3)
     if what == "deaths":
         spikes = lambda: (zx.poke(s["map"] + 1408, [15] * 640), zx.poke(s["objs"] + 1, [122, 130]))
+        own = zx.peek(s["ftab"] + 24, 6)
         for n in (2, 1):
-            p("nspr", 0); p("glow", 5); p("score", 1, 0x23, 0x45); p("inv", 0); p("life", 1); spikes(); zx.keys({0xFD: 1}); check(f"a death leaves {n} lives", until(lambda: g("lives") == n)); zx.keys({}); p("inv", 60)
-            check("  and full life and some light", g("life") > 25 and g("glow") >= 18, (g("life"), g("glow")))
+            p("nspr", 0); p("glow", 5); p("score", 1, 0x23, 0x45); p("inv", 0); p("life", 1); spikes(); zx.keys({0xFD: 1}); check(f"a death leaves {n} lives", until(lambda: g("lives") == n)); zx.keys({}); zx.poke(s["map"] + 1408, [0] * 640);
+            check("  he falls, and stays there", g("finev") == 3 and until(lambda: zx.peek(s["ftab"] + 24, 2) == zx.peek(s["ftab"] + 26, 2) == (s["fall"] + 192).to_bytes(2, "little"), 4) and g("life") == 0)
+            check("  another one comes: full life, some light, his own frames", until(lambda: g("finev") == 0, 4) and g("life") > 25 and g("glow") >= 15 and zx.peek(s["ftab"] + 24, 6) == own, (g("life"), g("glow")))
         spikes()
-        p("inv", 0); p("life", 1); zx.keys({0xFD: 1}); check("the last one ends the game", until(lambda: not running(), 15)); zx.keys({}); time.sleep(2); check("the best score is kept", bytes(zx.peek(s["high_score"], 3)) > bytes([0, 0x50, 0]), zx.peek(s["high_score"], 3).hex())
+        p("inv", 0); p("life", 1); zx.keys({0xFD: 1}); p("souls", 0x23); check("the last one falls and gives back the souls", until(lambda: g("finev") == 4, 6) and until(lambda: 0 < g("souls") < 0x23, 3), hex(g("souls"))); zx.keys({}); top = 0; t0 = time.time()
+        while g("finev") == 4 and time.time() - t0 < 14: d = zx.peek(s["shots"], 16 * s["NSHOT"]); top = max(top, sum(d[i] == 19 for i in range(0, len(d), 16))); dark = max(zx.peek(s["cdim"], 1408)); time.sleep(.1)
+        check("  all of them, and the colours go out", g("souls") == 0 and dark == 0, (top, "at once", round(time.time() - t0, 1), "s")); check("the game is over", until(lambda: not running(), 5)); time.sleep(2); check("the best score is kept", bytes(zx.peek(s["high_score"], 3)) > bytes([0, 0x50, 0]), zx.peek(s["high_score"], 3).hex())
         space(); time.sleep(1); space(); check("and another game begins", until(running) and g("lives") == 3 and zx.peek(s["score"], 2) == b"\0\0")
     if what == "souls":
         p("event", 3); time.sleep(2.5); p("nspr", 0); p("lives", 3); p("souls", 0x98)

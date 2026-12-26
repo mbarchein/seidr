@@ -233,9 +233,13 @@ SPRITES["dragon"] = [[dragon(f) for f in range(3)]] * 8
 _v = [T(row) for row in ["     ##   # | #  #### ###| # ###### # | ###oooo### |  ##o##o### |  ###oo## # |   ###### # |    #oo#  # |    ####    |   #oooo#   |   ######   |   ######   |   ##o###   |  ###o####  |  ########  |   ##  ##   ",
     "############| #   ##   # | #  ####  # | # ###### # | ###oooo### |  ##o##o##  |   ##oo##   |   ######   |    #oo#    |   ######   |   #oooo#   |   ######   |   ##o###   |  ###o####  |  ########  |   ##  ##   "]]
 POSES = [_v[0], _v[1], [r[::-1] for r in _v[0]]]                     # the wizard's triumph: staff on high, over his head, in the other hand
+FALL = [T(row) for row in ["    ####    |   ######  #|  ###oooo ##|  ##o##o## #|  ###oooo#  | # ######  #|####oo#### #|## ######## |   #oooo#   |   ######   |   ######   |   ##o###   |   ##o###   |  ###o####  |  ########  |   ##  ##   ",
+    "            |            |            |    ####    |   ######   |   #######  |  ###oooo#  |  ##o##o##  |  ###oooo# #|   ###### ##|  ########o#| ####oo#### | ## ######  |   ##o##### | ###o#######| ########## ",
+    "            |            |            |            |            |            |            |   ####     |  ######    | ########## | ##oo#######| #o##o##oo##| ##oo###o###|  ##########|#  #########|############",
+    "            |            |            |            |            |            |            |            |            |            |            |  ###   ### | #oo####### | ##o###o####|############|            "]]     # his death: struck, on his knees, bent, a heap of cloth
 ORDER = ["wizard", "infantry", "archer", "mage", "horse", "catapult", "bolt", "boss"] + SHOTS + ["dragon"]
 BANK = dict(wizard=0, infantry=0, archer=1, mage=1, horse=3, catapult=4, bolt=7, boss=6, dragon=6,
-            axe=0, orb=0, venom=1, star=1, arrow=3, spear=3, boulder=7, flame=7, hammer=7, puff=7, marker=7, soul=7)
+            axe=0, orb=4, venom=1, star=1, arrow=3, spear=3, boulder=7, flame=7, hammer=7, puff=7, marker=7, soul=7)
 BASE = {7: 0x1B00}                                               # above the second screen
 BOSSES = ["garmr", "starkadr", "julebukk", "gullveig", "jormungandr", "volundr", "baldr", "emperor"]
 BOSSCOL = [71, 66, 66, 70, 68, 70, 70, 67]

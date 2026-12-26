@@ -436,6 +436,293 @@ f_spot:  call rnd                        ; BC = somewhere in the body
         ld c,a
         ret
 
+; --- the wizard falls: FIN counts down; four poses, his soul leaves, another one comes ----------
+f_die:  ld a,(finev)
+        cp 4
+        jp z,f_last
+        ld hl,fin
+        ld a,(arena)                    ; updates are shorter there
+        or a
+        jr z,.d
+        ld a,(tick)
+        and 3
+        jr z,.see
+.d:     dec (hl)
+        jp z,.back
+        ld a,(hl)
+        cp FALLING-1
+        jr z,.first
+        cp 38
+        ld c,1
+        jr z,.pose
+        inc c
+        cp 32
+        jr z,.pose
+        inc c
+        cp 26
+        jr z,.heap
+        cp 8
+        call z,.puff
+.see:   ld a,(fin)
+        cp 8
+        ld a,4
+        jr nc,$+4
+        ld a,2                          ; nobody to be seen
+        ld (inv),a
+        ld a,(fin)
+        cp 26
+        ret nc
+        ld iy,(f_soul)                  ; it rises
+        ld a,(iy+0)
+        cp T_SOUL
+        ret nz
+        ld a,(iy+2)
+        sub 2
+        ld (iy+2),a
+        cp 24
+        ret nc
+        ld (iy+0),255
+        ret
+.first: ld a,(ix+1)                     ; the poses have only the first of the four shifts
+        ld (f_x),a
+        add a,4
+        and $F8
+        ld (ix+1),a
+        ld (ix+3),4
+        ld hl,halos                     ; his light goes out
+        call .halo
+        ld c,0
+.pose:  ld l,c                          ; pose C in the three frames that look down
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,fall
+        add hl,de
+        ex de,hl
+        ld hl,ftab+24
+        ld b,3
+.f:     ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        djnz .f
+        jr .see
+.heap:  ld a,(lives)
+        or a
+        jr z,.last
+        push bc
+        call .at
+        ld a,T_SOUL
+        call still
+        ld (iy+12),K_FX
+        ld (iy+4),60
+        ld (f_soul),iy
+        ld a,SFX_BLAST
+        call sfx
+        pop bc
+        jr .pose
+.last:  xor a                           ; there is no other: F_LAST goes on
+        ld (cloudt),a
+        ld (drake+2),a
+        ld (f_t),a
+        inc a
+        ld (f_own),a
+        inc a
+        ld (rate),a
+        ld a,11
+        ld (eslots),a
+        ld a,4
+        ld (finev),a
+        push ix
+        ld a,26
+        call f_tune
+        call play
+        pop ix
+        ld c,3
+        jr .pose
+.puff:  call .at
+        ld a,T_PUFF
+        jp still
+.at:    ld b,(ix+1)
+        inc b
+        inc b
+        ld a,(ix+2)
+        add a,6
+        ld c,a
+        ret
+.halo:  ld (halop),hl
+        ld a,255
+        ld (akey5),a
+        ld (akey7),a
+        ret
+.back:  ld hl,(f_soul)
+        ld a,(hl)
+        cp T_SOUL
+        jr nz,$+4
+        ld (hl),255
+        xor a
+        ld (finev),a
+        ld (snared),a
+        ld (ix+3),a
+        ld (ix+5),a
+        ld a,LIFE                       ; another one, on the spot
+        ld (life),a
+        ld a,60
+        ld (inv),a
+        ld a,(f_x)
+        ld (ix+1),a
+        ld hl,walk4
+        call f_pose
+        ld a,(glow)
+        cp GLOW/2
+        jr nc,$+4
+        ld a,GLOW/2
+        ld (glow),a
+        call halo_size
+        jp redraw
+; the last one is dead: his soul and all he had gathered leave the body and the screen, and
+; the colours go out. F_T counts updates
+f_last: ld a,4
+        ld (inv),a
+        ld a,255                        ; nobody else moves
+        ld (frozen),a
+        ld hl,f_t
+        inc (hl)
+        jr nz,$+3
+        dec (hl)
+        ld a,(hl)
+        ld de,f_same
+        cp 16
+        jr z,.fade
+        ld de,f_down
+        cp 40
+        jr z,.foes
+        cp 64
+        jr z,.fade
+        cp 88
+        jr z,.fade
+        jr .free
+.foes:  ld hl,objs+16
+        ld b,6
+.fo:    ld (hl),255
+        ld a,16
+        add a,l
+        ld l,a
+        djnz .fo
+.fade:  ld hl,cdim                      ; both rings of colours
+        ld bc,WROWS*64
+.fc:    ld a,(hl)
+        and 7
+        add a,e
+        push de
+        ld e,a
+        ld a,(de)
+        pop de
+        ld (hl),a
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,.fc
+        ld a,255
+        ld (akey5),a
+        ld (akey7),a
+.free:  ld a,(souls)
+        ld hl,f_own
+        or (hl)
+        jr z,.fly
+        call rnd
+        call heading
+        ld hl,(a_vx)                    ; four points an update
+        add hl,hl
+        add hl,hl
+        ld (a_vx),hl
+        ld hl,(a_vy)
+        add hl,hl
+        add hl,hl
+        ld (a_vy),hl
+        call f_die.at
+        ld a,T_SOUL
+        ld (s_type),a
+        call launch
+        jr nc,.got
+        ld a,T_BOLT                     ; the slots of his bolts serve too
+        ld (s_type),a
+        call launch
+        jr c,.fly
+.got:   ld (iy+0),T_SOUL
+        ld (iy+3),0
+        ld (iy+4),255
+        ld (iy+5),0
+        ld (iy+12),K_FX
+        ld (iy+14),0
+        ld (iy+15),$47
+        ld hl,(a_vx)
+        ld (iy+8),l
+        ld (iy+9),h
+        ld hl,(a_vy)
+        ld (iy+10),l
+        ld (iy+11),h
+        ld a,(f_t)
+        and 3
+        ld a,SFX_SOUL
+        call z,sfx
+        ld hl,f_own                     ; his own is the first
+        ld a,(hl)
+        ld (hl),0
+        or a
+        jr nz,.fly
+        ld hl,souls
+        ld a,(hl)
+        sub 1
+        daa
+        ld (hl),a
+        call redraw
+.fly:   ld ix,shots
+        ld bc,NSHOT*256                 ; C: how many are still there
+.s:     ld a,(ix+0)
+        cp T_SOUL
+        jr nz,.n
+        call shot.fly
+        ld a,(ix+1)
+        cp 244
+        jr nc,.out
+        ld a,(ix+2)
+        cp 24
+        jr c,.out
+        cp 32+WH-4
+        jr nc,.out
+        inc c
+        jr .n
+.out:   ld (ix+0),255
+.n:     ld de,16
+        add ix,de
+        djnz .s
+        ld a,(souls)
+        or c
+        ret nz
+        ld a,(f_t)
+        cp 125
+        ret c
+        xor a
+        ld (fin),a
+        ld (finev),a
+        ld a,2
+        ld (inv),a
+        ld (event),a
+        ret
+        ALIGN 16
+f_same: db 0,1,2,3,4,5,6,7
+f_down: db 0,0,0,1,1,1,2,5
+f_t:    db 0
+f_own:  db 0
+f_soul: dw shots
+f_x:    db 0
+
 ; --- what the tile under the feet does ----------------------------------------------------
 ; A tile, HL its place in the map, IX the wizard
 f_special: cp SPIKES

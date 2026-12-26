@@ -45,6 +45,7 @@ T_PUFF  equ 17
 T_MARKER equ 18
 T_SOUL  equ 19
 T_DRAGON equ 20
+FALLING equ 47                          ; updates of his death, F_DIE
 T_FOG   equ 26                          ; two tiles
 K_STRAIGHT equ 0
 K_HOMING equ 1
@@ -297,7 +298,10 @@ light:  ld hl,hundred
         jr z,.no100
         dec (hl)
         call z,redraw
-.no100: ld hl,gtick
+.no100: ld a,(finev)                    ; it goes out as he falls
+        cp 3
+        ret nc
+        ld hl,gtick
         dec (hl)
         ret nz
         ld a,(arena)
@@ -349,18 +353,15 @@ halos:  db 255,255,255,1,2,2,2,1,255,255,255
         db 255,2,4,5,5,5,5,5,4,2,255
         db 2,4,5,6,6,6,6,6,5,4,2
 
-; the end of the wizard: FIN updates later comes the event 2; that of a boss: F_WIN
+; the end of the wizard, FINEV 3: F_DIE, 4: F_LAST; that of a boss, 1: F_WIN
 finish: ld a,(finev)
         dec a
-        jr nz,.he
+        push af
         ld a,4
         call page
-        jp f_win
-.he:    dec (hl)
-        ret nz
-        ld a,2
-        ld (event),a
-        ret
+        pop af
+        jp z,f_win
+        jp f_die
 
 hl16:   add hl,hl                       ; A = HL / 16, the map row
         add hl,hl
@@ -1371,7 +1372,10 @@ kill:   push ix
         ld b,a
         ld a,T_SOUL
         jp still
-bossdmg: ld b,a                         ; the boss loses A, less the harder it is
+bossdmg: ld b,a                         ; the boss loses A, less the harder it is; nothing while the wizard falls
+        ld a,(fin)
+        or a
+        ret nz
         ld hl,(p_dmg)
         ex de,hl
         ld hl,0
@@ -2246,33 +2250,17 @@ hurt:   ld l,a
         ld (life),a
         ld a,5
         ld (flash),a
+        ld (twint),a
         ld hl,lives
         dec (hl)
-        jr z,.over
-        ld a,LIFE                       ; another life, on the spot
-        ld (life),a
-        ld a,60
-        ld (inv),a
-        ld a,(glow)
-        cp GLOW/2
-        jr nc,.lit
-        ld a,GLOW/2
-        ld (glow),a
-        call halo_size
-.lit:   call clear_shots
-        jp redraw
-.over:  ld a,2
+        ld a,3
         ld (finev),a
-        ld (inv),a                      ; (no wizard to be seen)
-        ld a,40
+        inc a
+        ld (inv),a                      ; seen, and safe
+        ld a,FALLING
         ld (fin),a
-        ld a,(objs+1)
-        ld b,a
-        ld a,(objs+2)
-        ld c,a
-        ld a,T_PUFF
         push ix
-        call still
+        call clear_shots
         pop ix
         jp redraw
 

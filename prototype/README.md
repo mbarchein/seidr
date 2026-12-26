@@ -1,30 +1,25 @@
-# Engine test
+# Engine
 
-Vertical scroll (2 px per update), double buffer (banks 5 and 7), 16 x 16
-masked sprites, colour by attributes with light around the wizard. It is a
-technical test for the proposals: no rules, collisions or sprite clipping.
+Everything runs in the `reliquia-dev` image (sjasmplus, ZEsarUX, ZX0, Python):
 
-Uses the `reliquia-dev` Docker image of indypinball. From this directory:
+    docker run --rm --network none -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD:/work reliquia-dev sh -c "..."
 
-    docker run --rm --network none -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD:/work reliquia-dev \
-      sh -c './tools/build.sh A1 24 20 0 1 4000 crowd 0 768 A && python3 tools/capture.py A1 14'
+    ./tools/build_all.sh                 # every scene -> build/NAME/engine.sna
+    ./tools/build.sh k1 crowd 384 6      # NAME SCENE CAMERA ENEMIES
+    python3 tools/mktape.py k1           # build/k1/seidr.tap (--best packs tighter, slowly)
 
-- `tools/build.sh NAME COLS ROWS XOFF LIGHT ISR_T SCENE [STACKCOPY CAM0 PANEL]`
-- `tools/measure_t.py NAME [counts]`: T-states an update (emulator's counter).
-- `tools/measure.py NAME [counts]`: the same from interrupts; it cross-checks
-  the other one (112,566 against 112,783 T for 24 x 20).
-- `snapshots/*.sna`: 128K, keys QAOP. A light, B wide, C narrow; 1 crowd, 2 boss.
-- `measures.txt`: results. The interrupt burns 4,000 T in place of the music.
-- STACKCOPY=1 (POP/PUSH copy) was no faster than LDI: discarded.
+Tests, against the emulator (independent of each other, they can run at once):
 
-# Second version (current)
+    python3 tools/test_rules.py powers|tiles|guards
+    python3 tools/test_attacks.py [SCENE...]
+    python3 tools/test_memory.py k1 6 30
+    python3 tools/test_music.py k1 stage
+    python3 tools/test_keys.py
+    python3 tools/test_tape.py k1
+    python3 tools/measure.py k1 6        # frames an update
 
-`src/engine12.asm`, `tools/art12.py`: 12 x 16 figures in eight directions with
-a walk cycle, 256 x 176 window, HUD in a 3 x 5 font. Same container:
+`python3 tools/music.py wav OUT.wav stage` renders a song without the emulator.
 
-    ./tools/build12.sh A1 22 1 4000 crowd 384 A 12 && python3 tools/capture.py A1 12
-    python3 tools/measure12.py A1 0 8 16        # T-states an update
-    python3 tools/test_keys.py                  # Q A O P, eight directions
-
-`build12.sh NAME ROWS LIGHT ISR_T SCENE CAM0 HUD NSPR`; scenes: crowd, boss,
-goat, child or a figure (infantry, horse...). The snapshots are of this version.
+Memory: bank 5 screen, map, tiles, code that runs seldom and music; bank 2 engine
+and the background ring; banks 0, 1, 3, 4, 6 graphics; bank 7 second screen and
+graphics above it. `src/engine.asm` describes the objects and the shots.

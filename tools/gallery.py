@@ -15,8 +15,8 @@ MARCH = [("stage1", "1. The dungeons", "Cells with bars, chains and torches. Lan
          ("stage6", "6. The siege camp", "Tents, stockades and the catapults."),
          ("stage7", "7. The sanctuary", "Columns, altars and veils of light. Mages in number."),
          ("stage8", "8. The citadel", "The red carpet to the throne. Every kind of enemy.")]
-POWERS = [("fire", "1. Ring of fire", "Eight flames leave the wizard and burn every shot in the air."), ("death", "2. Sudden death", "Kills every trooper in view; a boss loses about a fifth of its life."), ("dragon", "3. Dragon", "Flies over the field and burns every row it crosses."),
-          ("frost", "4. Frost", "Troops and guards stand still for about five seconds; a boss, for half of the time."), ("poison", "5. Poison cloud", "Ten clouds rise at random over the screen and kill the troops that touch them."), ("double", "6. Double", "Mirrors the wizard, fires with him and draws half of the attacks.")]
+POWERS = [("fire", "1. Ring of fire", "Eight flames leave the wizard and burn every shot in the air."), ("frost", "2. Frost", "Troops and guards stand still for about five seconds; a boss, for half of the time."), ("poison", "3. Poison cloud", "Ten clouds rise at random over the screen and kill the troops that touch them."),
+          ("dragon", "4. Dragon", "Flies over the field and burns every row it crosses."), ("double", "5. Double", "Mirrors the wizard, fires with him and draws half of the attacks."), ("death", "6. Sudden death", "Kills every trooper in view; a boss loses about a fifth of its life.")]
 BOSSES = [("boss1", "Garmr", "Fan of three flames and a charge."), ("boss2", "Starkaðr", "Rings of axes and bursts of spears."), ("boss3", "Julebukk", "Charges, then two orbs that close in from both sides."), ("boss4", "Gullveig", "Rain and spiral of fire."),
           ("boss5", "Jörmungandr", "Fan of five and a wall of venom with one gap."), ("boss6", "Völundr", "A hammer that returns and boulders."), ("boss7", "Baldr", "Rings and spirals of stars."), ("boss8", "The emperor", "Bursts of spears, paired orbs and a charge.")]
 WINS = [(f"win{k + 1}", n) for k, n in enumerate(("The dungeons", "The burning village", "The coven woods", "The stave church", "The frozen fjord", "The siege camp", "The sanctuary", "The citadel"))]
@@ -26,7 +26,7 @@ SONGS = [("title", "The rite", "Title. Drums of hide, bronze horns, throat singi
 SONGS.append(("end", "The crown", "The end of the game: bells and sweet voices, steps down as he refuses it, black metal as he breaks it, and then the chant of the title in C major."))
 SONGS.append(("over", "The light is gone", "The end of the game. A toll and the voices of the dead in D phrygian."))
 # V-002 to V-007 powers and V-013 to V-020 bosses as before; V-001 (the test level) and V-008 to V-012 (one enemy each) are retired
-VID = {**{k: i + 2 for i, (k, *_) in enumerate(POWERS)}, **{k: i + 13 for i, (k, *_) in enumerate(BOSSES)}, **{k: i + 21 for i, (k, *_) in enumerate(MARCH)}, **{k: i + 29 for i, (k, *_) in enumerate(WINS)}, **{k: i + 37 for i, (k, *_) in enumerate(FALLS)}}
+VID = {**{k: i + 2 for i, k in enumerate(("fire", "death", "dragon", "frost", "poison", "double"))}, **{k: i + 13 for i, (k, *_) in enumerate(BOSSES)}, **{k: i + 21 for i, (k, *_) in enumerate(MARCH)}, **{k: i + 29 for i, (k, *_) in enumerate(WINS)}, **{k: i + 37 for i, (k, *_) in enumerate(FALLS)}}
 CSS = """:root{color-scheme:dark;--bg:#111;--card:#1b1b1b;--line:#333;--fg:#ddd;--dim:#999;--hi:#ff0;--acc:#0ff}
 *{box-sizing:border-box;min-width:0}body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;margin:0}
 header{padding:1em 1.5em .4em}h1{color:var(--hi);margin:0;font-size:1.6em}.meta{color:var(--dim);font-size:13px}

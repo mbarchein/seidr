@@ -42,7 +42,7 @@ try:
             p("warp", 190, 0)
             if k == a: p("stage", k); p("event", 3); time.sleep(2)
             p("force", 1); check(f"stage {k + 1}: the arena", until(lambda: g("arena") == 1) and g("stage") == k); p("force", 0); p("lives", 5); a = zx.peek(s["score"], 3).hex(); p("bosshp", 1)
-            zx.poke(s["cast"], [2]); p("pcount", 1, 9, 1, 1, 1, 1); p("cast", 2)
+            zx.poke(s["cast"], [6]); p("pcount", *[9] * 6); p("cast", 6)
             if k < 7: check("  its boss dies and the next stage begins", until(lambda: g("stage") == k + 1 and g("arena") == 0 and running(), 25))
             else:
                 crown = lambda: zx.peek(s["map"] + 55)[0]; at = lambda: tuple(zx.peek(s["objs"] + 1, 2)); clock = lambda: zx.peek_word(s["frames"]); cue = {}; pos = {}; kinds = set()

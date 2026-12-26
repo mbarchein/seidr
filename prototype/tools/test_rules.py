@@ -22,18 +22,23 @@ def crowd():
 def powers():
     crowd(); p("cast", 1); time.sleep(.2); d = g("shots", 16 * NS); n = sum(d[i] == 13 and d[i + 12] == 5 for i in range(0, 16 * NS, 16))
     check("ring of fire throws flames all round", n >= 6, n); check("a power is spent", g("pcount")[0] == 0)
-    crowd(); a = score(); p("cast", 2); time.sleep(.5); check("sudden death kills all six", score() - a >= 300, score() - a)
-    crowd(); a = score(); p("cast", 3); time.sleep(1); y1 = g("drake", 3)[2]; time.sleep(3.2); check("the dragon crosses and goes", 0 < y1 < 206 and g("drake", 3)[2] == 0, y1); check("and burns the enemies", score() - a >= 250, score() - a)
-    crowd(); p("cast", 4); time.sleep(.3); a = [o[1:3] for o in objs()]; time.sleep(1); check("frost holds the enemies", a == [o[1:3] for o in objs()]); time.sleep(5); check("and thaws", a != [o[1:3] for o in objs()])
-    crowd(); p("nspr", 0); m0 = g("map", 2048); a = score(); p("cast", 5); time.sleep(2.2); m = g("map", 2048); at = [i for i in range(2048) if m[i] in (26, 27)]; cam = zx.peek_word(s["cam"])
+    crowd(); a = score(); p("cast", 6); time.sleep(.5); check("sudden death kills all six", score() - a >= 300, score() - a)
+    crowd(); a = score(); p("cast", 4); time.sleep(1); y1 = g("drake", 3)[2]; time.sleep(3.2); check("the dragon crosses and goes", 0 < y1 < 206 and g("drake", 3)[2] == 0, y1); check("and burns the enemies", score() - a >= 250, score() - a)
+    crowd(); p("cast", 2); time.sleep(.3); a = [o[1:3] for o in objs()]; time.sleep(1); check("frost holds the enemies", a == [o[1:3] for o in objs()]); time.sleep(5); check("and thaws", a != [o[1:3] for o in objs()])
+    crowd(); p("nspr", 0); m0 = g("map", 2048); a = score(); p("cast", 3); time.sleep(2.2); m = g("map", 2048); at = [i for i in range(2048) if m[i] in (26, 27)]; cam = zx.peek_word(s["cam"])
     check("ten clouds, all in the window, on free ground", len(at) == 10 and all((i // 16 * 16 - cam) % 2048 < 176 or (i // 16 * 16 - cam) % 2048 > 2032 for i in at), [(i % 16, i // 16 - cam // 16) for i in at])
     c = next(i for i in at if 40 < (i // 16 * 16 - cam) % 2048 < 150); enemy(1, 1, c % 16 * 16 + 2, (c // 16 * 16 - cam) % 2048 + 32, 2); p("frozen", 40); p("nspr", 1); time.sleep(1); check("poison kills who touches a cloud", score() > a, score() - a)
     p("nspr", 0); time.sleep(4); check("they go and leave the ground as it was", g("cloudt")[0] == 0 and g("map", 2048) == m0)
-    crowd(); p("nspr", 0); p("cast", 6); time.sleep(.3); a, b = g("objs", 3), g("twin", 3); zx.keys({0xDF: 2}); time.sleep(.5); zx.keys({}); c, d = g("objs", 3), g("twin", 3)
+    crowd(); p("nspr", 0); p("cast", 5); time.sleep(.3); a, b = g("objs", 3), g("twin", 3); zx.keys({0xDF: 2}); time.sleep(.5); zx.keys({}); c, d = g("objs", 3), g("twin", 3)
     check("the double mirrors the wizard", abs(a[1] + b[1] - c[1] - d[1]) <= 4 and d[1] > b[1] and c[1] < a[1], (a[1], b[1], c[1], d[1]))
     time.sleep(7); check("and fades", g("twint")[0] == 0)
     crowd(); p("pcount", 0); p("cast", 1); time.sleep(.3); check("nothing without a charge", not any(g("shots", 16 * NS)[i] == 13 for i in range(0, 16 * NS, 16)))
-    p("pcount", 1, 3); p("frozen", 0); zx.keys({0xF7: 8}); time.sleep(.3); zx.keys({}); check("key 4 invokes frost", g("frozen")[0] > 0)
+    names = ("firet", "frozen", "cloudt", "drake", "twint", "deatht"); got = []
+    for k, key in enumerate(({0xF7: 1}, {0xF7: 2}, {0xF7: 4}, {0xF7: 8}, {0xF7: 16}, {0xEF: 16})):          # fire, frost, cloud, dragon, double, death
+        crowd(); p("pcount", [1] * 6); [p(n, 0, 2 * (n == "drake")) for n in names]; zx.keys(key); t = time.time(); on = set()
+        while time.time() - t < .3: on |= {n for n in names if g(n, 3)[2 * (n == "drake")]}
+        zx.keys({}); got.append(on == {names[k]} and g("pcount", 6)[k] == 0)
+    check("the keys 1 to 6 invoke each its power", all(got), got)
 def tiles():
     quiet(); a = under()
     def step(t, life=37):
@@ -85,7 +90,7 @@ def walls():
     check("they met the wall", met > 0, met); check("and never jumped", worst <= 12, worst)
 def frost():
     """In the arena: the boss thaws after half the time of the troops."""
-    p("warp", [190, 0]); p("event", 3); time.sleep(2.5); p("force", 1); time.sleep(.6); p("force", 0); time.sleep(1.5); p("inv", 250); p("life", 37); p("pcount", [1] * 6); p("cast", 4)
+    p("warp", [190, 0]); p("event", 3); time.sleep(2.5); p("force", 1); time.sleep(.6); p("force", 0); time.sleep(1.5); p("inv", 250); p("life", 37); p("pcount", [1] * 6); p("cast", 2)
     moved = {1: 0, 2: 0}; last = None; a0 = s["frozen"]; t = time.time()
     while time.time() - t < 8:
         f = g("frozen")[0]; o = objs(); f2 = g("frozen")[0]
@@ -96,13 +101,13 @@ def frost():
     check("the boss moves again at half the frost", 30 <= moved[1] <= 44, moved); check("the troops do not", moved[2] == 0, moved)
 def again():
     """No power is invoked, nor its charge spent, while its own effect goes on."""
-    for k, (name, var, secs) in enumerate((("fire", "firet", 2.5), ("sudden death", "deatht", 1), ("dragon", "drake", 4), ("frost", "frozen", 6), ("poison", "cloudt", 8), ("double", "twint", 8))):
+    for k, (name, var, secs) in enumerate((("fire", "firet", 2.5), ("frost", "frozen", 6), ("poison", "cloudt", 8), ("dragon", "drake", 4), ("double", "twint", 8), ("sudden death", "deatht", 1))):
         crowd(); p("pcount", [5] * 6); v = lambda: zx.peek(s[var] + 2 * (var == "drake"))[0]; p("cast", k + 1); t = time.time()
         while not v() and time.time() - t < 1: pass
         a = v(); p("cast", k + 1); time.sleep(.13); b = v(); n = g("pcount", 6)[k]; check(f"{name}: once", n == 4 and a > 0 and b <= a, (n, a, b)); t = time.time()
         while v() and time.time() - t < secs + 3: time.sleep(.05)
         time.sleep(.2); p("cast", k + 1); time.sleep(.3); check("  and again when it is over", g("pcount", 6)[k] == 3, g("pcount", 6)[k])
-    crowd(); p("pcount", [5] * 6); p("flash", 8); p("cast", 2); time.sleep(.3); check("a flash of something else does not stop sudden death", g("pcount", 6)[1] == 4, g("pcount", 6)[1])
+    crowd(); p("pcount", [5] * 6); p("flash", 8); p("cast", 6); time.sleep(.3); check("a flash of something else does not stop sudden death", g("pcount", 6)[5] == 4, g("pcount", 6)[5])
     late = []
     for k in range(6):
         crowd(); p("pcount", [5] * 6); p("hudd", 2); time.sleep(.6); a = panel(k); p("cast", k + 1); time.sleep(.35); b = panel(k); time.sleep(5); c = panel(k)
@@ -112,7 +117,7 @@ def panel(k): return [b"".join(zx.peek_bank(b, 0x10E0 + 256 * r + 21 + 2 * k, 1)
 def best():
     """The best score goes up with the score, on both screens."""
     quiet(); p("high_score", [0, 0x50, 0]); p("score", [0, 0x49, 0x90]); p("hudd", 2); time.sleep(.5); check("below it, it stays", g("high_score", 3).hex() == "005000")
-    enemy(1, 1, 60, 80, 1); p("nspr", 1); p("cast", 2); p("pcount", [1] * 6); time.sleep(.2); p("cast", 2); time.sleep(.8); check("over it, it goes with it", score() > 5000 and g("high_score", 3) == g("score", 3), (score(), g("high_score", 3).hex()))
+    enemy(1, 1, 60, 80, 1); p("nspr", 1); p("cast", 6); p("pcount", [1] * 6); time.sleep(.2); p("cast", 6); time.sleep(.8); check("over it, it goes with it", score() > 5000 and g("high_score", 3) == g("score", 3), (score(), g("high_score", 3).hex()))
     cells = lambda b, c: [zx.peek_bank(b, 0x10C0 + 256 * r + c, 4) for r in range(8)]
     check("and both screens show it", cells(5, 10)[2:7] == cells(7, 10)[2:7] == [bytes(x) for x in map(bytes, cells(5, 3)[2:7])], (cells(5, 3)[2:7], cells(5, 10)[2:7]))
 def rain():

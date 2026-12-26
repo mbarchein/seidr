@@ -603,13 +603,13 @@ powers: ld hl,flash
         dec e
         jr z,.fire
         dec e
-        jr z,.death
-        dec e
-        jr z,.dragon
-        dec e
         jr z,.frost
         dec e
         jp z,.cloud
+        dec e
+        jr z,.dragon
+        dec e
+        jr nz,.death
         ld a,110                        ; his double, mirrored on the line beside him
         ld (twint),a
         ld a,(objs+1)
@@ -768,7 +768,7 @@ powers: ld hl,flash
         ld (tgx),hl
         ret
 
-pbusy:  dw firet,deatht,drake+2,frozen,cloudt,twint
+pbusy:  dw firet,frozen,cloudt,drake+2,twint,deatht
 ; HL on every enemy in the window, IY
 foes:   ld (.c+1),hl
         ld a,(nspr)

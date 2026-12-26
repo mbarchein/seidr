@@ -9,7 +9,7 @@ try:
     time.sleep(1.2)
     if song != "title": zx.poke(s["stage"], [7 if song == "end" else 0 if song == "over" else int(song[-1])]); zx.poke(s["warp"], [186, 0] if song[:3] in ("bos", "win", "end") else [8, 0]); zx.poke(s["event"], [3]); time.sleep(2.5); zx.poke(s["nspr"], [0])
     if song[:3] in ("bos", "win", "end"): zx.poke(s["force"], [1]); time.sleep(.5); zx.poke(s["force"], [0]); zx.poke(s["nspr"], [0])
-    if song[:3] == "win": time.sleep(1.2); zx.poke(s["nspr"], [1]); zx.poke(s["bosshp"], [1]); zx.poke(s["pcount"], [1, 9, 1, 1, 1, 1]); zx.poke(s["cast"], [2]); time.sleep(.8); zx.poke(s["hold"], [1])
+    if song[:3] == "win": time.sleep(1.2); zx.poke(s["nspr"], [1]); zx.poke(s["bosshp"], [1]); zx.poke(s["pcount"], [9] * 6); zx.poke(s["cast"], [6]); time.sleep(.8); zx.poke(s["hold"], [1])
     if song == "end": time.sleep(1.2); zx.poke(s["nspr"], [0]); zx.poke(s["wleft"], [0]); zx.poke(s["finev"], [1]); zx.poke(s["fin"], [4]); time.sleep(.6)
     if song == "over": zx.poke(s["souls"], [0]); zx.poke(s["lives"], [0]); zx.poke(s["inv"], [4]); zx.poke(s["finev"], [3]); zx.poke(s["fin"], [s["FALLING"]]); time.sleep(2.5)
     if fire: zx.poke(s["demo"], [1])

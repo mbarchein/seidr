@@ -25,11 +25,11 @@ try:
     elif what == "stage": k = int(sys.argv[2]); begin(k, 1700); record(f"stage{k + 1}", 90, walk)
     elif what == "boss": k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(.6); record(f"boss{k + 1}", 80, duel)
     elif what == "end":
-        begin(7, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(1.2); p("life", 37); p("bosshp", 1); p("pcount", 1, 9, 1, 1, 1, 1); p("cast", 2)
+        begin(7, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(1.2); p("life", 37); p("bosshp", 1); p("pcount", *[9] * 6); p("cast", 6)
         while zx.peek(s["fin"])[0] < 4: time.sleep(.1)
         record("end", 190, wait=.12, ms=210)
     elif what == "win":
-        k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(1.2); p("life", 37); p("bosshp", 1); p("pcount", 1, 9, 1, 1, 1, 1); p("cast", 2); record(f"win{k + 1}", 100)
+        k = int(sys.argv[2]); begin(k, 188); p("force", 1); time.sleep(.5); p("force", 0); time.sleep(1.2); p("life", 37); p("bosshp", 1); p("pcount", *[9] * 6); p("cast", 6); record(f"win{k + 1}", 100)
     else:
-        for name in sys.argv[2:]: begin(2, 1500); p("pcount", *[9] * 6); time.sleep(1); p("cast", ("fire", "death", "dragon", "frost", "poison", "double").index(name) + 1); record(name, 32, walk if name == "double" else lambda i: 0)
+        for name in sys.argv[2:]: begin(2, 1500); p("pcount", *[9] * 6); time.sleep(1); p("cast", ("fire", "frost", "poison", "dragon", "double", "death").index(name) + 1); record(name, 32, walk if name == "double" else lambda i: 0)
 finally: zx.close()

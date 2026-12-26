@@ -20,12 +20,18 @@ def press(d):
     if d is not None:
         for i in ([d] if d % 2 == 0 else [d - 1, (d + 1) % 8]): a, b = KEYS[i]; r[a] = r.get(a, 0) | b
     zx.keys(r)
-hurts = lost = 0; aims = 0
+hurts = lost = 0; why = {}; NAMES = "wizard lancer archer mage rider catapult bolt boss arrow spear axe orb boulder flame venom star hammer".split()
+def cause(o, sh, cam):
+    """What is nearest to him as he is hurt: a tile, somebody or a shot."""
+    x, y = o[1], o[2]; near = [(0 if m[((cam + y - 19) // 16 % 128) * 16 + (x + 6) // 16] in trap else 99, "trap")]
+    near += [(max(abs(o[i + 1] + (18 if o[i] == 7 else 0) - x), abs(o[i + 2] + (16 if o[i] == 7 else 0) - y)) - (18 if o[i] == 7 else 4), NAMES[o[i]] + " touched") for i in range(16, 112, 16) if o[i] < 8]
+    near += [(max(abs(sh[i + 1] - x - 2), abs(sh[i + 2] - y - 4)) - 4, NAMES[sh[i]]) for i in range(0, len(sh), 16) if 8 <= sh[i] <= 16] + [(max(abs(sh[i + 1] - x), abs(sh[i + 2] - y)), "burst of a shot") for i in range(0, len(sh), 16) if sh[i] == 17]
+    return min(near)[1]
 try:
     time.sleep(1.2); zx.poke(s["stage"], [k]); zx.poke(s["warp"], list(((START + 184) % 2048).to_bytes(2, "little"))); zx.poke(s["event"], [3]); time.sleep(2.3); zx.poke(s["cam"], zx.peek(s["cam"], 2)); zx.poke(s["lives"], [9]); t0 = time.time(); life, arena, t1 = 37, 0, 0; lowest = 38; out = "ran out of time"; last = 9
     while time.time() - t0 < 40:
         o = zx.peek(s["objs"], 112); cam = zx.peek_word(s["cam"]); sh = zx.peek(s["shots"], 16 * s["NSHOT"]); l, n = zx.peek(s["life"])[0], zx.peek(s["lives"])[0]; glow = zx.peek(s["glow"])[0]; lowest = min(lowest, glow)
-        if l < life: hurts += 1
+        if l < life - 1: hurts += 1; w = cause(o, sh, cam); why[w] = why.get(w, 0) + 1                  # (a single point is the dark)
         life = l
         if n < last: lost += last - n
         last = n
@@ -55,5 +61,5 @@ try:
             if c < score: best, score = d, c
         press(best)
     t = time.time() - t0; up = START - cam; hp = 61 - zx.peek(s["bosshp"])[0] if arena else 0
-    print(f"stage {k + 1} part {part}: {round(t)} s, {up} pixels up, hits {hurts}, lives lost {lost}, least light {lowest}, boss hurt {hp}/61, score {zx.peek(s['score'], 3).hex()}, {out if part == 3 else ''}", flush=True)
+    print(f"stage {k + 1} part {part}: {round(t)} s, {up} pixels up, hits {hurts}, lives lost {lost}, least light {lowest}, boss hurt {hp}/61, score {zx.peek(s['score'], 3).hex()}, {out if part == 3 else ''} {dict(sorted(why.items(), key=lambda v: -v[1]))}", flush=True)
 finally: zx.close()

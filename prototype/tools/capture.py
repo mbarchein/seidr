@@ -1,12 +1,14 @@
-"""capture.py NAME NSPR: a still and a short animation of the engine running."""
+"""capture.py march|POWER: animations of the engine running, build/k1/*.png."""
 import sys, time
-from zx import Spectrum, symbols, screen_to_png, save_apng
-name, n = sys.argv[1], int(sys.argv[2])
-s = symbols(f"build/{name}/engine.sym"); zx = Spectrum(f"build/{name}/engine.sna")
+from zx import Spectrum, symbols, save_apng
+s = symbols("build/k1/engine.sym"); zx = Spectrum("build/k1/engine.sna")
+def record(name, n, first=lambda: 0):
+    fr = []; first()
+    for _ in range(n): zx.pause(); fr.append(zx.peek_bank(7 if zx.peek(s["port"])[0] & 8 else 5, 0, 6912)); zx.resume(); time.sleep(.05)
+    save_apng(fr, f"build/k1/{name}.png", 120)
 try:
-    zx.poke(s["nspr"], [n]); time.sleep(1.2); fr = []
-    for i in range(45):
-        zx.pause(); fr.append(zx.peek_bank(7 if zx.peek(s["port"])[0] & 8 else 5, 0, 6912)); zx.resume(); time.sleep(.06)
-    save_apng(fr, f"build/{name}/anim.png", 120)
-    for i in (0, 22, 44): screen_to_png(fr[i], f"build/{name}/still{i}.png", 2)
+    zx.poke(s["nspr"], [6]); time.sleep(1.2)
+    if sys.argv[1] == "march": record("anim", 70)
+    else:
+        for name in sys.argv[1:]: k = ("fire", "death", "dragon", "frost", "poison", "double").index(name) + 1; zx.poke(s["life"], [37]); record(name, 32, lambda: zx.poke(s["cast"], [k])); time.sleep(1.5)
 finally: zx.close()

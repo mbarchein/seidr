@@ -20,11 +20,15 @@
 WCOLS   equ 32
 WH      equ WROWS*8
 MAPROWS equ 64
+NBOLT   equ 6                           ; the first shots are only for the wizard
         IF BOSSID
-NSHOT   equ 11
+NSHOT   equ NBOLT+11
         ELSE
-NSHOT   equ 8                           ; fewer where the level scrolls: it keeps 16.7 fps
+NSHOT   equ NBOLT+8                     ; fewer where the level scrolls: it keeps 16.7 fps
         ENDIF
+NRECT   equ 11+NSHOT                    ; rectangles drawn in an update
+NCELL   equ 8+NSHOT                     ; groups of cells painted
+RELOAD  equ 3                           ; updates between two bolts of the wizard
 SOLID   equ 1
 TALL    equ 2
 SPECIAL equ 4
@@ -1043,7 +1047,12 @@ still:  ld (s_type),a
 ; shot S_TYPE from BC with A_VX, A_VY; IY = the shot, carry if there is no room
 launch: ld iy,shots
         ld de,16
-        ld h,NSHOT
+        ld h,NBOLT
+        ld a,(s_type)
+        cp T_BOLT
+        jr z,.f
+        ld iy,shots+16*NBOLT
+        ld h,NSHOT-NBOLT
 .f:     ld a,(iy+0)
         inc a
         jr z,.ok
@@ -1103,7 +1112,7 @@ launch: ld iy,shots
         djnz .m
         ret
 ;       kind, speed, life, spins, colour
-shotdef: db K_BOLT,6,20,0,$46             ; short range, as in Commando
+shotdef: db K_BOLT,8,16,0,$46             ; short range, as in Commando
         db 0,0,0,0,0
         db K_STRAIGHT,5,60,0,$47        ; arrow
         db K_STRAIGHT,4,60,0,$47        ; spear
@@ -1761,7 +1770,7 @@ wizard: xor a
         in a,($FE)
         rra
         jr c,.move
-.fire:  ld (hl),9
+.fire:  ld (hl),RELOAD
         ld a,(ix+3)
         add a,a
         call heading
@@ -2464,9 +2473,14 @@ shot:   inc (ix+5)
         ld bc,$0202
         jp paint
 ; the shot IX ends in a burst
-burst:  ld (ix+0),T_PUFF
+burst:  ld a,(ix+0)
+        cp T_BOLT
+        ld a,8
+        jr nz,$+4
+        ld a,3                          ; the wizard needs the slot soon
+        ld (ix+4),a
+        ld (ix+0),T_PUFF
         ld (ix+12),K_FX
-        ld (ix+4),8
         ld (ix+5),0
         ld (ix+14),0
         ld (ix+15),$46
@@ -3510,15 +3524,15 @@ wid:    db 0
 rnewp:  dw 0
 anewp:  dw 0
 rl5:    db 255
-        ds 4*28
+        ds 4*NRECT
 rl7:    db 255
-        ds 4*28
-rnew:   ds 4*28+1
+        ds 4*NRECT
+rnew:   ds 4*NRECT+1
 al5:    db 255
-        ds 5*24
+        ds 5*NCELL
 al7:    db 255
-        ds 5*24
-anew:   ds 5*24+1
+        ds 5*NCELL
+anew:   ds 5*NCELL+1
 shots:  ds 16*NSHOT
         include "sprites.inc"           ; ftab: 24 graphics a type
         ALIGN 16

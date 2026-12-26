@@ -233,24 +233,9 @@ events: xor a
         jr z,.next
         dec c
         jp nz,do_stage
-        ld hl,score                     ; the best score
-        ld de,high_score
-        ld b,3
-.cmp:   ld a,(de)
-        cp (hl)
-        jr c,.best
-        jr nz,.no
-        inc hl
-        inc de
-        djnz .cmp
-.no:    ld hl,f_over
-        jr .show
-.best:  ld hl,score
-        ld de,high_score
-        ld bc,3
-        ldir
-        jr .no
-.show:  ld a,(stage)                    ; the page of the end is enough for who wins
+        call best
+        ld hl,f_over
+        ld a,(stage)                    ; the page of the end is enough for who wins
         cp 8
         call nz,front
         jp title
@@ -1717,10 +1702,12 @@ hud:    ld a,(busy)                     ; not in an update with all the colours 
         ld de,WROWS*256+3
         ld bc,score
         call .six
-        ld a,(tick)                     ; the best one, only as the stage begins
+        call best                       ; the best one, as the stage begins and when this one goes over it
+        jr z,.high
+        ld a,(tick)
         cp 8
         ret nc
-        ld de,WROWS*256+10
+.high:  ld de,WROWS*256+10
         ld bc,high_score
 .six:   push bc                         ; digits two a cell from the half cell 1
         call scradr
@@ -2933,6 +2920,24 @@ bolt:   ld a,(nspr)
 .dead:  call kill
         jp burst
 .none:  inc hl
+; the best score is at least this one; Z: this is the best
+best:   ld hl,score
+        ld de,high_score
+        ld b,3
+.c:     ld a,(de)
+        cp (hl)
+        jr c,.new
+        ret nz
+        inc hl
+        inc de
+        djnz .c
+        ret
+.new:   ld hl,score
+        ld de,high_score
+        ld bc,3
+        ldir
+        xor a
+        ret
         jr .next
 points: call points_q                   ; A more, in BCD
         jp redraw

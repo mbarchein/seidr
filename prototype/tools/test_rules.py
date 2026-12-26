@@ -1,4 +1,4 @@
-"""test_rules.py powers|tiles|guards|walls|frost|again: the rules of the engine, one group a run."""
+"""test_rules.py powers|tiles|guards|walls|frost|again|best: the rules of the engine, one group a run."""
 import sys, time
 from zx import Spectrum, symbols
 N = "build/game/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna"); fails = 0; NS = s["NSHOT"]
@@ -103,6 +103,12 @@ def again():
         while v() and time.time() - t < secs + 3: time.sleep(.05)
         time.sleep(.2); p("cast", k + 1); time.sleep(.3); check("  and again when it is over", g("pcount", 6)[k] == 3, g("pcount", 6)[k])
     crowd(); p("pcount", [5] * 6); p("flash", 8); p("cast", 2); time.sleep(.3); check("a flash of something else does not stop sudden death", g("pcount", 6)[1] == 4, g("pcount", 6)[1])
-try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost, again=again)[sys.argv[1]]()
+def best():
+    """The best score goes up with the score, on both screens."""
+    quiet(); p("high_score", [0, 0x50, 0]); p("score", [0, 0x49, 0x90]); p("hudd", 2); time.sleep(.5); check("below it, it stays", g("high_score", 3).hex() == "005000")
+    enemy(1, 1, 60, 80, 1); p("nspr", 1); p("cast", 2); p("pcount", [1] * 6); time.sleep(.2); p("cast", 2); time.sleep(.8); check("over it, it goes with it", score() > 5000 and g("high_score", 3) == g("score", 3), (score(), g("high_score", 3).hex()))
+    cells = lambda b, c: [zx.peek_bank(b, 0x10C0 + 256 * r + c, 4) for r in range(8)]
+    check("and both screens show it", cells(5, 10)[2:7] == cells(7, 10)[2:7] == [bytes(x) for x in map(bytes, cells(5, 3)[2:7])], (cells(5, 3)[2:7], cells(5, 10)[2:7]))
+try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost, again=again, best=best)[sys.argv[1]]()
 finally: zx.close()
 print("PASS" if not fails else f"{fails} FAILED"); sys.exit(bool(fails))

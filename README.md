@@ -9,6 +9,7 @@ enemies and boss. `tools/design.py` writes the design document.
     prototype/src     Z80 source (sjasmplus)
     prototype/tools   art, music, tape and tests (Python)
     tools             gallery, sketches and design document
+    tools/promo       advertisement and trailer: record.py, then build.sh; the text for YouTube
     gallery           web page, served at http://localhost:8081
 
 See `prototype/README.md` to build. `gallery/emu` holds JSSpeccy 3 (GPL-3.0).

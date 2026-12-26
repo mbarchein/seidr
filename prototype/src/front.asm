@@ -1357,8 +1357,13 @@ f_shift: ld a,(b_w)                     ; bytes a frame: 48 rows of B_W columns 
         djnz .f
         pop bc
         djnz .d
-        ld hl,ring+2816                 ; they come by columns: to rows, at RING
-        ld de,ring
+        ld hl,ring
+        ld de,ring+1
+        ld bc,2815
+        ld (hl),0
+        ldir
+        ld hl,ring+2816                 ; they come by columns: to rows, at BROWS
+        ld de,BROWS
         ld b,3
 .fr:    push bc
         push de
@@ -1389,7 +1394,43 @@ f_shift: ld a,(b_w)                     ; bytes a frame: 48 rows of B_W columns 
         ex de,hl
         pop bc
         djnz .fr
-        ld hl,ring
+        ld a,(b_w)                      ; the masks: the drawing a pixel fatter, but for the bits that come in them
+        add a,a
+        inc a
+        ld (.below),a
+        ld b,a
+        ld a,2
+        sub b
+        ld (.above),a
+        ld ix,BROWS
+        ld bc,144*9                     ; (all of the widest; with a narrower one the rest is empty)
+        ld d,0                          ; D, E, H = the byte before, this one and the next, each with the rows above and below
+        call .three
+        ld e,a
+.mask:  inc ix
+        inc ix
+        call .three
+        ld h,a
+        rlca
+        ld a,e
+        rla
+        or e
+        ld l,a
+        ld a,d
+        rra
+        ld a,e
+        rra
+        or l
+        cpl
+        xor (ix-2)
+        ld (ix-2),a
+        ld d,e
+        ld e,h
+        dec bc
+        ld a,b
+        or c
+        jr nz,.mask
+        ld hl,BROWS
         ld de,$C000
         ld b,3
 .frame: push bc
@@ -1444,6 +1485,13 @@ f_shift: ld a,(b_w)                     ; bytes a frame: 48 rows of B_W columns 
         pop de
         ret
 .size:  dw 0
+.three: ld a,(ix+1)
+.above equ $+2
+        or (ix+0)
+.below equ $+2
+        or (ix+0)
+        ret
+BROWS   equ ring+18                     ; with an empty row before
 
 f_clear: ld hl,$5800                    ; colours first
         ld de,$5801

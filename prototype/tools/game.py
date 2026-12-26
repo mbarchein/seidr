@@ -3,7 +3,7 @@ import math, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import art as A, bosses as BS, music as M, stages as ST
 out = sys.argv[1]; put = lambda n, d: open(f"{out}/{n}", "wb").write(d); txt = lambda n, s: open(f"{out}/{n}", "w").write(s)
-FRONT_ROOM = 3450
+FRONT_ROOM = 3560
 # --- graphics ready to draw, by bank; the boss of each stage is made in bank 6 as it begins
 old = A.base(out, 32, 22, "crowd"); S = A.SPRITES
 S["catapult"] = [[d[0], d[1], d[1]] for d in S["catapult"]]; S["boss"] = None
@@ -50,11 +50,17 @@ txt("sizes.inc", "".join(f"{n} equ {v}\n" for n, v in zip(("NAME_LEN", "FOE_LEN"
 R = old; shapes = dict(STARKADR=BS.starkadr, GULLVEIG=BS.gullveig, JORMUNGANDR=BS.serpent, VOLUNDR=BS.volundr); shapes["THE EMPEROR"] = BS.emperor
 drawn = dict(GARMR=("boss", "wolf"), JULEBUKK=("goat", "goat"), BALDR=("child", "child")); word = lambda v: v.to_bytes(2, "little")
 raw = {}; cols = lambda d, w: bytes(d[i] for x in range(w) for i in range(x, len(d), w))           # by columns the same picture packs tighter
+def outlined(frames, W):
+    """The masks are nearly the drawings a pixel fatter: only the difference is kept, and F_SHIFT makes them again. The bytes are taken as one list, as it does."""
+    d = b"".join(frames); g = bytes(2 * W) + d[1::2] + bytes(2 * W); n = len(d) // 2; V = [0] + [g[i + W] | g[i + 2 * W] | g[i + 3 * W] for i in range(n)] + [g[n + W] | g[n + 2 * W] | g[n + 3 * W]]
+    out = bytearray(d)
+    for i in range(n): p, c, q = V[i:i + 3]; out[2 * i] ^= 255 ^ (c | c << 1 & 255 | q >> 7 | c >> 1 | p << 7 & 255)
+    return [out[i:i + 96 * W] for i in range(0, len(out), 96 * W)]
 for k, (name, boss, _, _, mix, _, roam, light, wait, hard, dmg, _) in enumerate(ST.STAGES):
     fr = [shapes[boss](f) for f in range(3)] if boss in shapes else A.boss_frames(drawn[boss][0], R[drawn[boss][1]]()); w = len(fr[0][0]); W = (w + 9) // 8; assert len(fr[0]) == 48
     m, posts = ST.level(k); assert len(mix) == 8
     raw[f"stage{k}"] = m + posts + bytes(mix) + bytes([roam, light, wait, hard & 255]) + word(dmg) + bytes([(w + 15) // 8, A.BOSSCOL[k], 200 if w == 48 else 184]) + ST.colours(k) + texts(k) + ST.tiles(k)
-    raw[f"boss{k}"] = b"".join(cols(bytes(A.pack(p, 0, W)), 2 * W) for p in fr); assert len(raw[f"boss{k}"]) == 288 * W
+    raw[f"boss{k}"] = b"".join(cols(d, 2 * W) for d in outlined([bytes(A.pack(p, 0, W)) for p in fr], W)); assert len(raw[f"boss{k}"]) == 288 * W
 subprocess.run([sys.executable, "tools/loading.py", out + "/loading.scr"], check=True); scr = open(out + "/loading.scr", "rb").read(); raw["logo"] = cols(b"".join(scr[a:a + 32] for y in range(128) for a in [(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2]), 32) + scr[6144:6656] + b"".join(FIXED.values())
 fallen = open("tools/fallen.bin", "rb").read()                                       # the defeat: picture, colours, text
 raw["fallen"] = cols(fallen[:2560], 32) + fallen[2560:] + page((12, RED, "THE LIGHT IS GONE", 1), (17, CYA, "THE EMPEROR HOLDS YOUR SOUL", 0))

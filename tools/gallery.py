@@ -4,8 +4,8 @@ same page without the emulator. Every item keeps a fixed reference."""
 import html, json, os
 G = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gallery")
 sk = json.load(open(os.path.join(G, "sketches.json"))); e = html.escape
-# fixed references; B-012 and B-013 (the old narrow windows) are retired
-REF = {"files/troops.png": 9, "files/bosses.png": 10, "files/grid.png": 11, "files/roses.png": 14, "files/tiles.png": 15, **{f"files/stage{n}.png": n for n in range(1, 9)}}
+# fixed references; B-001 to B-008 (sketches of the stages), B-012 and B-013 (the old narrow windows) are retired
+REF = {"files/troops.png": 9, "files/bosses.png": 10, "files/grid.png": 11, "files/roses.png": 14, "files/tiles.png": 15, "files/scenery.png": 16, "files/poses.png": 17}
 for s in sk: s["ref"] = f"B-{REF[s['file']]:03d}"
 MARCH = [("stage1", "1. The dungeons", "Cells with bars, chains and torches. Lancers and archers."),
          ("stage2", "2. The burning village", "Thatched houses on fire. The first riders."),
@@ -60,7 +60,7 @@ def page(local):
     songs = "".join(f"<div class='card'><span class='ref'>M-{i + 1:03d}</span> {e(t)}<p>{e(d)}</p><audio controls loop preload='none' src='files/{k}.wav'></audio></div>" for i, (k, t, d) in enumerate(SONGS))
     tabs = [("stages", "Sketches", 8, BAR + f"<div class='g'>{s('stages', True)}</div>"), ("march", "In play", 8, vids(MARCH)), ("powers", "Powers", 6, vids(POWERS)), ("bosses", "Bosses", 8, vids(BOSSES)),
             ("loading", "Loading and title", 2, "<div class='g w'>" + card("L-001", "Loading screen", "The wizard before a red moon, a braid of roots round it and the letters of the logo in an arc. A legal Spectrum screen: 6,912 bytes.", "files/loading.png") + card("L-002", "Title screen", "What the game shows once it has loaded: the same drawing, the keys and the best score.", "files/title.png") + "</div>"), ("wins", "Triumph", 8, vids([(k, f"{i + 1}. {n}", "The boss gives up forty souls, the wizard raises his staff and walks away.") for i, (k, n) in enumerate(WINS)])), ("falls", "Death", 2, vids(FALLS)), ("music", "Soundtrack", len(SONGS), f"<div class='g'>{songs}</div>"),
-            ("sprites", "Sprites", 4, f"<div class='g w'>{s('sprites')}</div>"), ("grid", "Grid", 1, f"<div class='g w'>{s('grid')}</div>")]
+            ("sprites", "Sprites", 6, f"<div class='g w'>{s('sprites')}</div>"), ("grid", "Grid", 1, f"<div class='g w'>{s('grid')}</div>")]
     if local:
         tabs.append(("try", "Play", "", "<div class='bar'><a class='btn' href='files/seidr.tap' download>Tape (.tap)</a></div><p class='meta'>Press the play button to start, with sound. Move: Q, A, O, P. Fire: Space. Powers: 1 to 6. The light fades: gather the souls of the fallen. Emulator: JSSpeccy 3 (GPL-3.0).</p><iframe id='emu' title='Emulator' data-src='play.html?f=files/game.sna'></iframe>"))
     tabs.append(("design", "Design document", "", "<iframe title='Design document' data-src='design.html'></iframe>"))

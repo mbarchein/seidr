@@ -21,15 +21,15 @@ f_logo: call f_clear                    ; (the music goes on from the loading sc
         ld b,128
         call f_image
         call page_text
-f_key:  ld hl,seed                      ; until space is pressed anew
+f_key:  ld hl,seed                      ; until space, 1 or 2 is pressed anew
         inc (hl)
         halt
-        call f_space
+        call f_go
         jr c,f_key
 .r:     ld hl,seed
         inc (hl)
         halt
-        call f_space
+        call f_go
         jr nc,.r
         ret
 f_space: ld a,$7F                       ; carry: pressed

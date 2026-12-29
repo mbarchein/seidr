@@ -9,7 +9,7 @@
     s.onload = () => {
       start.hidden = true; start.style.display = 'none'; border.classList.add('on');
       const emu = JSSpeccy(game, { machine: 128, openUrl: 'game.sna', zoom: zoom(), autoStart: true, sandbox: true });
-      hint.textContent = 'Press any key to leave the loading screen, and Space to begin.';
+      hint.textContent = 'Press any key to leave the loading screen, then 1 for an easy game or 2 for a normal one.';
       addEventListener('resize', () => { if (!document.fullscreenElement) emu.setZoom(zoom()); });
     };
     document.head.append(s);

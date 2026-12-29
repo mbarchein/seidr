@@ -1,4 +1,4 @@
-"""test_rules.py powers|tiles|guards|walls|frost|again|best|rain|boulder|mage|slay: the rules of the engine, one group a run."""
+"""test_rules.py powers|tiles|guards|walls|frost|again|best|rain|boulder|friends|mage|slay: the rules of the engine, one group a run."""
 import sys, time
 from zx import Spectrum, symbols
 N = "build/game/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna", 10000 + sum(map(ord, sys.argv[1]))); fails = 0; NS = s["NSHOT"]; NBOLT = s["NBOLT"]
@@ -138,6 +138,17 @@ def boulder():
         zx.poke(at, [12, x, y, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, y, 0, 0x46]); time.sleep(.5); lost[dx, dy] = 37 - g("life")[0]
     near = {k: v for k, v in lost.items() if max(map(abs, k)) < 12}; side = {k: v for k, v in lost.items() if 12 < max(map(abs, k)) < 24}; far = {k: v for k, v in lost.items() if max(map(abs, k)) > 24}
     check("on him: more than half of his life", set(near.values()) == {20}, near); check("on the tiles around: half of that", set(side.values()) == {10}, side); check("beyond them: nothing", set(far.values()) == {0}, far)
+def friends():
+    """A boulder kills the troops it falls on or beside, for the wizard's good, and never the boss."""
+    quiet(); at = s["shots"] + 16 * s["NBOLT"]
+    def fall(x, y): zx.poke(at, [12, x, y, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, y, 0, 0x46]); time.sleep(.5)
+    for kind in range(1, 6):
+        got = {}
+        for d in ((0, 0), (18, 0), (-18, 18), (0, -18), (36, 0), (-36, 0), (0, 36)):
+            quiet(); p("objs", [20, 190], 1); enemy(1, kind, 120, 100, 3); p("nspr", 1); q = score(); fall(122 + d[0], 105 + d[1]); got[d] = score() - q; p("nspr", 0)
+        check(f"kind {kind}", all((v > 0) == (max(map(abs, d)) < 25) for d, v in got.items()), got)
+    p("stage", 5); p("warp", [190, 0]); p("event", 3); time.sleep(2); p("force", 1); time.sleep(.8); p("force", 0); time.sleep(.6); p("lives", 9); p("life", 37); p("bosshp", 61); p("bossf", 0); o = g("objs", 19)[17:]
+    fall(o[0] + 10, o[1] + 10); check("the boss does not mind", g("bosshp")[0] == 61 and g("bossf")[0] == 0, g("bosshp")[0])
 def mage():
     """A mage throws now an orb that turns after him, now a fast fireball."""
     quiet(); n = {11: 0, 13: 0}; turned = 0; speed = []; last = {}; p("objs", [30, 170], 1); p("p_mix", [3] * 8); t = time.time()
@@ -157,6 +168,6 @@ def slay():
         p("stage", k); p("warp", [190, 0]); p("event", 3); time.sleep(2); p("force", 1); time.sleep(.8); p("force", 0); time.sleep(.6); p("lives", 9); p("life", 37); p("bosshp", 61); p("bossf", 0); p("pcount", [1] * 6); p("cast", 6); time.sleep(.5)
         took.append(round((61 - g("bosshp")[0] - g("bossf")[0] / 256) / .61, 1))
     check("less in each stage", all(a > b for a, b in zip(took, took[1:])), took); check("the last one, 5 % at most", 0 < took[7] <= 5)
-try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost, again=again, best=best, rain=rain, boulder=boulder, mage=mage, slay=slay)[sys.argv[1]]()
+try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost, again=again, best=best, rain=rain, boulder=boulder, friends=friends, mage=mage, slay=slay)[sys.argv[1]]()
 finally: zx.close()
 print("PASS" if not fails else f"{fails} FAILED"); sys.exit(bool(fails))

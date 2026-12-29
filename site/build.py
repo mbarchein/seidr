@@ -84,7 +84,7 @@ key = lambda k, wide="": f'<kbd class="{wide}">{k}</kbd>'
 stage = "".join(f"""<article>{moving(f"stage{k + 1}", f"Stage {k + 1}, {low(n)}, in play")}{moving(f"boss{k + 1}", f"{NAME[k]}, the boss of stage {k + 1}")}
 <div><h3>{k + 1}. {low(n)}</h3><p class="lore">{e(sentence(LORE[k]))}</p><p>{ABOUT[k]}</p><p><b>{NAME[k]}.</b> {BOSS[k]}</p></div></article>""" for k, (n, *_) in enumerate(stages.STAGES))
 power = "".join(f'<li>{moving(c, n + ", in play")}<div>{key(i + 1)}{ICON[k]}<h3>{n}</h3><p>{d}</p></div></li>' for i, (k, c, n, d) in enumerate(POWER))
-THINGS = [(ICON["soul"], "Souls", "Each enemy that falls leaves one. It drifts towards you for about five seconds and feeds your light."), (ICON["life"], "Lives", "You begin with two. A hundred souls grant another."),
+THINGS = [(ICON["soul"], "Souls", "Each enemy that falls leaves one. It drifts towards you for about five seconds and feeds your light."), (ICON["life"], "Lives", "You begin with three. A hundred souls grant another."),
           (TILE["bread"], "Bread", "Restores about a fifth of your life."), (TILE["apple"], "Apple of Idunn", "Restores more than two fifths."), (TILE["fire"], "Runestones", "Each one adds a charge of the power it shows, up to nine."),
           (TILE["parapet"], "Parapets", "Someone crouches behind. A guard who is down cannot be wounded: wait for the head."), (TILE["spikes"], "Spikes", "They wound whoever steps on them."), (TILE["plate"], "Dart plate", "Two arrows, one from each side. Once."), (TILE["snare"], "Snare", "Holds you for about a second. Once.")]
 things = "".join(f"<li>{i}<div><h3>{n}</h3><p>{d}</p></div></li>" for i, n, d in THINGS)

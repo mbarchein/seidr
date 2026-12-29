@@ -55,6 +55,7 @@ K_RETURN equ 3
 K_FX    equ 4
 K_BOLT  equ 5
 K_SOUL  equ 6
+EASE equ 20                             ; see EASY
 BLOW    equ 9                           ; the blast of a boulder; on the head, twice
 C_BLAST equ $72                         ; red on yellow, then yellow on red
 
@@ -124,7 +125,7 @@ new_game:
         ld bc,2
         ld (hl),0
         ldir
-        ld a,2
+        ld a,3
         ld (lives),a
         xor a
         ld (souls),a
@@ -137,6 +138,10 @@ new_game:
 do_stage: ld sp,$BFFE
         ld hl,f_stage
         call front
+        ld hl,p_wait
+        ld a,(easy)
+        add a,(hl)
+        ld (hl),a
         ld hl,f_init
         call front
         call panel
@@ -144,6 +149,26 @@ do_stage: ld sp,$BFFE
         ld (last),a
         jp main
 charges: db 1,1,1,1,1,1
+easy:   db 0                            ; EASE in an easy game: that much longer between two attacks
+; carry: 1, 2 or space pressed, and EASY set by which one; for the title
+f_go:   ld a,$F7
+        in a,($FE)
+        cpl
+        rra
+        jr nc,.n
+        ld a,EASE
+        ld (easy),a
+        ret
+.n:     rra
+        jr c,.y
+        ld a,$7F
+        in a,($FE)
+        cpl
+        rra
+        ret nc
+.y:     ld a,0
+        ld (easy),a
+        ret
 play:   di
         call music_play
         ld hl,0                         ; FRAMES counts from the first note
@@ -1949,7 +1974,7 @@ demo:   db 0
 cast:   db 0                            ; power to invoke, 1 to 6
 pcount: ds 6
 event:  db 0                            ; 1 the boss is dead, 2 so is the wizard, 3 the stage again
-lives:  db 2
+lives:  db 3
 souls:  db 0
 high_score: db 0,$50,0
 csrc:   dw cdim
@@ -4228,7 +4253,27 @@ falls:
         call sfx
         call burst
         ld (ix+15),C_BLAST
+        push ix
+        ld hl,.foe                      ; his own troops, as near as that, fall too
+        call foes
+        pop ix
         ret
+.foe:   ld a,(iy+0)
+        cp T_BOSS
+        ret z
+        ld a,(iy+1)
+        add a,2
+        sub (ix+1)
+        jr nc,$+4
+        neg
+        cp 25
+        ret nc
+        ld a,(iy+2)
+        sub (ix+2)
+        add a,5+24
+        cp 49
+        ret nc
+        jp slay
 ; what is left of it, for a moment: its tile and the eight around it
 blast:
         ld b,(ix+1)

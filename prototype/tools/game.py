@@ -37,7 +37,7 @@ def centred(r, c, s, g):
     if g: return line(r | (len(s) & 1) << 6, 16 - (len(s) + 1) // 2, c, s + " " * (len(s) & 1), 1)
     x = (128 - 2 * len(s)) // 4; return line(r | (len(s) & 1) << 6, x // 2, c, " " * (x & 1) + s)
 def page(*lines): return b"".join(centred(*l) for l in lines) + b"\xff"
-FIXED = dict(x_title=page((17, WHI, "PRESS SPACE", 1), (19, CYA, "Q A O P  WALK     SPACE  FIRE     1 TO 6  POWERS", 0), (20, RED, "GATHER SOULS TO KEEP YOUR LIGHT ALIVE", 0), (21, 7, "MBARCHEIN - DEC 2026 - REL " + open("VERSION").read().strip(), 0)),
+FIXED = dict(x_title=page((17, WHI, "1 EASY  2 NORMAL", 1), (19, CYA, "Q A O P  WALK     SPACE  FIRE     1 TO 6  POWERS", 0), (20, RED, "GATHER SOULS TO KEEP YOUR LIGHT ALIVE", 0), (21, 7, "MBARCHEIN - DEC 2026 - REL " + open("VERSION").read().strip(), 0)),
     x_end=page((3, YEL, "THE EMPEROR FALLS", 1), (7, WHI, "THE CROWN IS ASH. NO HEAD WILL EVER WEAR IT AGAIN.", 0), (9, WHI, "VARGMARK WILL SAY THERE NEVER WAS A MAGE.", 0), (11, WHI, "BUT IN EVERY HEARTH THE FIRE NOW BURNS BLUE,", 0), (12, WHI, "AND THE SOULS YOU CARRIED HAVE GONE HOME.", 0), (16, MAG, "SEIDR", 1), (19, CYA, "THE END", 0)))
 LORE = ["THEY CHAINED YOU FOR READING WHAT ODIN FORGOT.", "THEY BURN THEIR OWN SO THAT NOBODY HIDES YOU.", "YOUR SISTERS SOLD YOUR TRAIL FOR ONE MORE WINTER.", "THE BELLS RING ALONE WHEN YOU COME NEAR.",
         "UNDER THE ICE SOMETHING TURNS IN ITS SLEEP.", "EVERY ENGINE OF THE NORTH IS AIMED AT ONE MAN.", "A CHILD WAITS IN THE LIGHT. IT DOES NOT BLINK.", "THE THRONE IS AT THE END OF THE CARPET."]

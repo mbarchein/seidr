@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Seiðr</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font:16px monospace}
+body{display:flex;align-items:center;justify-content:center}
+#start{background:none;border:0;padding:0;color:#ff0;font:bold 24px monospace;cursor:pointer}
+#start img{display:block;width:512px;max-width:100vw;image-rendering:pixelated;margin-bottom:16px}
+</style></head><body>
+<button id="start"><img src="loading.png" width="512" height="384" alt="Seiðr"><span>PLAY</span></button><div id="game"></div>
+<script src="jsspeccy/jsspeccy.js"></script>
+<script>
+const start = document.getElementById('start');
+const zoom = () => Math.max(1, Math.floor(2 * Math.min(innerWidth / 320, (innerHeight - 70) / 240)) / 2);
+start.onclick = () => {
+  start.remove();
+  const emu = JSSpeccy(document.getElementById('game'), { machine: 128, openUrl: 'game.sna', zoom: zoom(), autoStart: true, sandbox: true });
+  addEventListener('resize', () => { if (!document.fullscreenElement) emu.setZoom(zoom()); });
+};
+</script></body></html>

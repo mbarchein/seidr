@@ -145,21 +145,21 @@ def citadel(m, r, y0):
 # name, boss, tiles, sections, roaming enemies (8), guards, how many roam, frames of light, wait of attacks, harder blows, armour of the boss (of 256), seed
 STAGES = [
  ("THE DUNGEONS", "GARMR", t((BLANK, CYA, 0), (DUST, CYA, 0), (BARS, CYA, ST), (PILLAR, WHI, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (BRICK, MAG, ST), (SLAB, CYA, 0), (WATER, BLU, S1), (BLOCK, MAG, ST), (TORCH, YEL, S1), (CHAIN, CYA, 0), (CRACK, CYA, 0)),
-  dungeon, [1, 1, 1, 2, 1, 1, 2, 1], (1, 2), 2, 18, 24, -1, 400, 1),
+  dungeon, [1, 1, 1, 2, 1, 1, 2, 1], (1, 2), 2, 18, 1, -1, 400, 1),
  ("THE BURNING VILLAGE", "STARKADR", t((BLANK, YEL, 0), (DOOR, YEL, ST), (STUMP, YEL, ST), (WELL, CYA, S1), (CIRCLE, RED, 0), (BONES, WHI, 0), (WINDOW, YEL, ST), (RIDGE, RED, ST), (BLAZE, RED, S1), (STRAW, YEL, ST), (BARREL, YEL, S1), (FENCE, YEL, S1), (EMBER, RED, 0)),
-  village, [1, 1, 2, 4, 1, 2, 1, 4], (1, 2, 2), 3, 17, 17, -1, 440, 2),
+  village, [1, 1, 2, 4, 1, 2, 1, 4], (1, 2, 2), 3, 17, -1, -1, 440, 2),
  ("THE COVEN WOODS", "JULEBUKK", t((BLANK, GRN, 0), (TUFT, GRN, 0), (S.FIR, GRN, ST), (MENHIR, CYA, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (BRICK, MAG, ST), (DUST, GRN, 0), (WATER, BLU, S1), (S.RUNE, CYA, ST), (POLE, WHI, S1), (BONES, WHI, 0), (MUSH, MAG, 0)),
-  woods, [3, 1, 2, 1, 3, 1, 2, 3], (3, 2, 1), 3, 16, 12, 0, 410, 3),
+  woods, [3, 1, 2, 1, 3, 1, 2, 3], (3, 2, 1), 3, 16, -2, 0, 410, 3),
  ("THE STAVE CHURCH", "GULLVEIG", t((BLANK, GRN, 0), (TUFT, GRN, 0), (GLASS, CYA, ST), (PILLAR, YEL, ST), (CIRCLE, RED, 0), (BONES, WHI, 0), (HOUSE, RED, ST), (SLAB, MAG, 0), (WATER, BLU, S1), (SHINGLE, RED, ST), (S.CANDLE, YEL, S1), (PEW, YEL, S1), (MJOLNIR, WHI, S1)),
-  church, [3, 2, 1, 2, 3, 1, 2, 3], (2, 3, 3), 4, 15, 8, 0, 440, 4),
+  church, [3, 2, 1, 2, 3, 1, 2, 3], (2, 3, 3), 4, 15, -3, 0, 440, 4),
  ("THE FROZEN FJORD", "JORMUNGANDR", t((BLANK, CYA, 0), (DUST, CYA, 0), (SPIRE, CYA, ST), (BARREL, YEL, S1), (CIRCLE, BLU, 0), (BONES, WHI, 0), (BRICK, CYA, ST), (ICE, CYA, 0), (WATER, BLU, S1), (SHIP, YEL, S1), (S.CANDLE, YEL, S1), (FLOE, WHI, 0), (CRACK, CYA, 0)),
-  fjord, [4, 1, 2, 4, 1, 4, 2, 1], (2, 1, 3), 4, 14, 5, 1, 440, 5),
+  fjord, [4, 1, 2, 4, 1, 4, 2, 1], (2, 1, 3), 4, 14, -5, 1, 440, 5),
  ("THE SIEGE CAMP", "VOLUNDR", t((BLANK, YEL, 0), (DUST, YEL, 0), (TENT, WHI, ST), (BARREL, YEL, S1), (RUT, GRN, 0), (BONES, WHI, 0), (STOCKADE, YEL, ST), (TUFT, GRN, 0), (BLAZE, RED, S1), (BANNER, RED, 0), (S.CANDLE, YEL, S1), (FENCE, YEL, S1), (CRACK, YEL, 0)),
-  camp, [5, 1, 4, 1, 2, 1, 1, 4], (1, 2, 2), 4, 13, 5, 1, 400, 6),
+  camp, [5, 1, 4, 1, 2, 1, 1, 4], (1, 2, 2), 4, 13, -7, 1, 400, 6),
  ("THE SANCTUARY", "BALDR", t((BLANK, YEL, 0), (DUST, YEL, 0), (COLUMN, WHI, ST), (ALTAR, YEL, S1), (STAR, YEL, 0), (BONES, WHI, 0), (BRICK, YEL, ST), (SLAB, YEL, 0), (VEIL, CYA, S1), (S.CANDLE, YEL, S1), (STATUE, WHI, ST), (CRACK, YEL, 0), (EMBER, YEL, 0)),
-  sanctuary, [3, 4, 3, 2, 1, 1, 3, 2], (3, 2, 3), 4, 12, 1, 2, 370, 7),
+  sanctuary, [3, 4, 3, 2, 1, 1, 3, 2], (3, 2, 3), 4, 12, -8, 2, 370, 7),
  ("THE CITADEL", "THE EMPEROR", t((BLANK, MAG, 0), (DUST, MAG, 0), (STATUE, WHI, ST), (COLUMN, CYA, ST), (CARPET, RED, 0), (BONES, WHI, 0), (BLOCK, MAG, ST), (SLAB, MAG, 0), (WATER, BLU, S1), (BANNER, RED, 0), (TORCH, YEL, S1), (CRACK, MAG, 0), (CHAIN, CYA, 0)),
-  citadel, [4, 3, 1, 5, 2, 4, 1, 3], (3, 1, 2), 4, 11, 0, 1, 340, 8)]
+  citadel, [4, 3, 1, 5, 2, 4, 1, 3], (3, 1, 2), 4, 11, -9, 1, 340, 8)]
 # out of the light things lose their colour; the floor only its brightness: enemies must be seen
 DIM = {GRN: GRN, WHI: CYA, YEL: GRN, MAG: BLU, RED: MAG, CYA: BLU, BLU: BLU}
 FIXED = [e[4] for e in EXTRA]

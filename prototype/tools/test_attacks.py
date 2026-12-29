@@ -3,7 +3,7 @@ import sys, time
 from zx import Spectrum, symbols
 T = dict(arrow=8, spear=9, axe=10, orb=11, boulder=12, flame=13, venom=14, star=15, hammer=16)
 TROOPS = ["infantry", "archer", "mage", "horse", "catapult"]; BOSSES = ["garmr", "starkadr", "julebukk", "gullveig", "jormungandr", "volundr", "baldr", "emperor"]
-WANT = dict(infantry={"spear"}, archer={"arrow"}, mage={"orb"}, horse={"axe"}, catapult={"boulder"}, garmr={"flame"}, starkadr={"axe", "spear"}, julebukk={"orb"}, gullveig={"flame"},
+WANT = dict(infantry={"spear"}, archer={"arrow"}, mage={"orb", "flame"}, horse={"axe"}, catapult={"boulder"}, garmr={"flame"}, starkadr={"axe", "spear"}, julebukk={"orb"}, gullveig={"flame"},
             jormungandr={"venom"}, volundr={"hammer", "boulder"}, baldr={"star"}, emperor={"spear", "orb"})
 RUSH = {"infantry", "horse", "garmr", "julebukk", "emperor"}; bad = 0; s = symbols("build/game/engine.sym")
 for name in sys.argv[1:] or WANT:

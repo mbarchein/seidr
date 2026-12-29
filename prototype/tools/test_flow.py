@@ -17,11 +17,11 @@ try:
     time.sleep(1.5)
     if what in ("start", "deaths"):
         screen = lambda: zx.peek_bank(5, 0, 6144) == open(D + "loading.scr", "rb").read()[:6144]
-        check("the loading screen stays, with the music", screen() and not running() and any(zx.peek(s["m_ay"], 11)[8:11])); space(); time.sleep(2); check("a key brings the title", not screen()); check("the title waits", not running()); space(); check("space begins stage 1", until(running) and g("stage") == 0 and g("lives") == 3)
+        check("the loading screen stays, with the music", screen() and not running() and any(zx.peek(s["m_ay"], 11)[8:11])); space(); time.sleep(2); check("a key brings the title", not screen()); check("the title waits", not running()); space(); check("space begins stage 1", until(running) and g("stage") == 0 and g("lives") == 2)
     if what == "deaths":
         spikes = lambda: (zx.poke(s["map"] + 1408, [15] * 640), zx.poke(s["objs"] + 1, [122, 130]))
         own = zx.peek(s["ftab"] + 24, 6)
-        for n in (2, 1):
+        for n in (1,):
             p("nspr", 0); p("glow", 5); p("score", 1, 0x23, 0x45); p("inv", 0); p("life", 1); spikes(); zx.keys({0xFD: 1}); check(f"a death leaves {n} lives", until(lambda: g("lives") == n)); zx.keys({}); zx.poke(s["map"] + 1408, [0] * 640);
             check("  he falls, and stays there", g("finev") == 3 and until(lambda: zx.peek(s["ftab"] + 24, 2) == zx.peek(s["ftab"] + 26, 2) == (s["fall"] + 192).to_bytes(2, "little"), 4) and g("life") == 0)
             check("  another one comes: full life, some light, his own frames", until(lambda: g("finev") == 0, 4) and g("life") > 25 and g("glow") >= 15 and zx.peek(s["ftab"] + 24, 6) == own, (g("life"), g("glow")))
@@ -29,7 +29,7 @@ try:
         p("inv", 0); p("life", 1); zx.keys({0xFD: 1}); p("souls", 0x23); check("the last one falls and gives back the souls", until(lambda: g("finev") == 4, 6) and until(lambda: 0 < g("souls") < 0x23, 3), hex(g("souls"))); zx.keys({}); top = 0; t0 = time.time()
         while g("finev") == 4 and time.time() - t0 < 14: d = zx.peek(s["shots"], 16 * s["NSHOT"]); top = max(top, sum(d[i] == 19 for i in range(0, len(d), 16))); dark = max(zx.peek(s["cdim"], 1408)); time.sleep(.1)
         check("  all of them, and the colours go out", g("souls") == 0 and dark == 0, (top, "at once", round(time.time() - t0, 1), "s")); check("the game is over", until(lambda: not running(), 5)); time.sleep(2); check("the best score is kept", bytes(zx.peek(s["high_score"], 3)) > bytes([0, 0x50, 0]), zx.peek(s["high_score"], 3).hex())
-        space(); time.sleep(1); space(); check("and another game begins", until(running) and g("lives") == 3 and zx.peek(s["score"], 2) == b"\0\0")
+        space(); time.sleep(1); space(); check("and another game begins", until(running) and g("lives") == 2 and zx.peek(s["score"], 2) == b"\0\0")
     if what == "souls":
         p("event", 3); time.sleep(2.5); p("nspr", 0); p("lives", 3); p("souls", 0x98)
         def soul(): o = zx.peek(s["objs"], 3); zx.poke(s["shots"] + 16 * s["NBOLT"], [19, o[1], o[2], 0, 80, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0x47]); time.sleep(.5)
@@ -58,6 +58,6 @@ try:
                 check("  the wizard goes to it and stands there", pos.get(8) == (112, 96), pos); check("  steps back", pos.get(11) == (112, 160)); check("  sixteen shots of six kinds, and the crown cracks", kinds >= {6, 11, 13, 14, 15, 16} and len(shots) == 16 and cracked != whole, (kinds, len(shots)))
                 late = {k: cue.get(k, 9999) - v for k, v in {6: 64, 7: 256, 8: 384, 9: 640, 10: 896, 11: 1034, 12: 1536, 2: 1680, 3: 1824}.items()}; check("  each thing on its bar", all(-4 <= v <= 6 for v in late.values()), late); off = [c - 1034 - 32 * k for k, c in enumerate(shots)]; check("  each shot on its beat", all(0 <= v <= 6 for v in off), off)
                 check("  his light and his life do not go down", g("glow") >= 20 and g("life") > 30, (g("glow"), g("life")))
-                check("  and the page of the end", until(lambda: g("stage") == 8 and not running(), 25), round(clock() / 50, 1)); time.sleep(2); space(); time.sleep(2.5); space(); time.sleep(1); check("  no page of defeat: the title is next", not running()); space(); check("  and another game begins", until(running) and g("lives") == 3)
+                check("  and the page of the end", until(lambda: g("stage") == 8 and not running(), 25), round(clock() / 50, 1)); time.sleep(2); space(); time.sleep(2.5); space(); time.sleep(1); check("  no page of defeat: the title is next", not running()); space(); check("  and another game begins", until(running) and g("lives") == 2)
 finally: zx.close()
 print(what, "PASS" if not fails else "FAIL"); sys.exit(bool(fails))

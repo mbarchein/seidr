@@ -59,7 +59,7 @@ def outlined(frames, W):
 for k, (name, boss, _, _, mix, _, roam, light, wait, hard, dmg, _) in enumerate(ST.STAGES):
     fr = [shapes[boss](f) for f in range(3)] if boss in shapes else A.boss_frames(drawn[boss][0], R[drawn[boss][1]]()); w = len(fr[0][0]); W = (w + 9) // 8; assert len(fr[0]) == 48
     m, posts = ST.level(k); assert len(mix) == 8
-    raw[f"stage{k}"] = m + posts + bytes(mix) + bytes([roam, light, wait, hard & 255]) + word(dmg) + bytes([(w + 15) // 8, A.BOSSCOL[k], 200 if w == 48 else 184]) + ST.colours(k) + texts(k) + ST.tiles(k)
+    raw[f"stage{k}"] = m + posts + bytes(mix) + bytes([roam, light, wait & 255, hard & 255]) + word(dmg) + bytes([(w + 15) // 8, A.BOSSCOL[k], 200 if w == 48 else 184]) + ST.colours(k) + texts(k) + ST.tiles(k)
     raw[f"boss{k}"] = b"".join(cols(d, 2 * W) for d in outlined([bytes(A.pack(p, 0, W)) for p in fr], W)); assert len(raw[f"boss{k}"]) == 288 * W
 subprocess.run([sys.executable, "tools/loading.py", out + "/loading.scr"], check=True); scr = open(out + "/loading.scr", "rb").read(); raw["logo"] = cols(b"".join(scr[a:a + 32] for y in range(128) for a in [(y & 0xC0) << 5 | (y & 7) << 8 | (y & 0x38) << 2]), 32) + scr[6144:6656] + b"".join(FIXED.values())
 fallen = open("tools/fallen.bin", "rb").read()                                       # the defeat: picture, colours, text

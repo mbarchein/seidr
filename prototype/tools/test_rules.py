@@ -1,7 +1,7 @@
-"""test_rules.py powers|tiles|guards|walls|frost|again|best|rain: the rules of the engine, one group a run."""
+"""test_rules.py powers|tiles|guards|walls|frost|again|best|rain|boulder|mage|slay: the rules of the engine, one group a run."""
 import sys, time
 from zx import Spectrum, symbols
-N = "build/game/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna"); fails = 0; NS = s["NSHOT"]
+N = "build/game/"; s = symbols(N + "engine.sym"); zx = Spectrum(N + "engine.sna", 10000 + sum(map(ord, sys.argv[1]))); fails = 0; NS = s["NSHOT"]; NBOLT = s["NBOLT"]
 g = lambda n, k=1: zx.peek(s[n], k); p = lambda n, v, o=0: zx.poke(s[n] + o, v if isinstance(v, list) else [v])
 def check(what, good, info=""):
     global fails; fails += not good; print("ok  " if good else "FAIL", what, info)
@@ -130,6 +130,33 @@ def rain():
             if i in last and (not falls or o[2] < last[i][1]): ends.append(last.pop(i))
             if falls: last[i] = o[1], o[2]; kinds.add(o[0])
     zx.keys({}); low = [x for x, y in ends if y >= 196]; check("only flames fall", kinds == {13}, kinds); check("most go down to the last row, from side to side", len(low) > .6 * len(ends) > 6 and min(low) < 60 and max(low) > 180, (len(low), len(ends), min(low, default=0), max(low, default=0))); check("and hurt the wizard there", hurt > 0, hurt)
-try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost, again=again, best=best, rain=rain)[sys.argv[1]]()
+def boulder():
+    """On the head a boulder takes twice what it takes on the tiles around, and nothing beyond."""
+    quiet(); p("p_hard", 1); lost = {}; at = s["shots"] + 16 * s["NBOLT"]
+    for dx, dy in ((0, 0), (10, 0), (0, -10), (18, 0), (-18, 0), (0, 18), (0, -18), (18, 18), (34, 0), (0, 34), (-34, -34)):
+        p("objs", [122, 140], 1); p("inv", 0); p("life", 37); p("glow", 38); x, y = 124 + dx, 145 + dy
+        zx.poke(at, [12, x, y, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, y, 0, 0x46]); time.sleep(.5); lost[dx, dy] = 37 - g("life")[0]
+    near = {k: v for k, v in lost.items() if max(map(abs, k)) < 12}; side = {k: v for k, v in lost.items() if 12 < max(map(abs, k)) < 24}; far = {k: v for k, v in lost.items() if max(map(abs, k)) > 24}
+    check("on him: more than half of his life", set(near.values()) == {20}, near); check("on the tiles around: half of that", set(side.values()) == {10}, side); check("beyond them: nothing", set(far.values()) == {0}, far)
+def mage():
+    """A mage throws now an orb that turns after him, now a fast fireball."""
+    quiet(); n = {11: 0, 13: 0}; turned = 0; speed = []; last = {}; p("objs", [30, 170], 1); p("p_mix", [3] * 8); t = time.time()
+    while time.time() - t < 30:
+        p("life", 37); p("inv", 4); p("nspr", 1); enemy(1, 3, 200, 70, 3, 1); p("objs", [1], 26); zx.keys({0xDF: 1 + (int(time.time() - t) // 2 % 2)}); time.sleep(.05); d = g("shots", 16 * NS)
+        for i in range(NBOLT, NS):
+            o = d[16 * i:16 * i + 16]; v = tuple(int.from_bytes(o[a:a + 2], "little", signed=True) / 256 for a in (8, 10))
+            if o[0] in n and (i not in last or last[i][0] != o[0] or o[5] < last[i][2]): n[o[0]] += 1
+            elif o[0] == 11 and v != last[i][1]: turned += 1
+            if o[0] == 13: speed.append(max(map(abs, v)))
+            last[i] = o[0], v, o[5]
+    zx.keys({}); check("both, by lot", min(n.values()) > .25 * sum(n.values()) > 2, n); check("the orbs turn", turned > 5, turned); check("the fireballs are fast", set(speed) == {6}, set(speed))
+def slay():
+    """Sudden death takes less from the boss of each stage, and at most a twentieth from the last."""
+    took = []
+    for k in range(8):
+        p("stage", k); p("warp", [190, 0]); p("event", 3); time.sleep(2); p("force", 1); time.sleep(.8); p("force", 0); time.sleep(.6); p("lives", 9); p("life", 37); p("bosshp", 61); p("bossf", 0); p("pcount", [1] * 6); p("cast", 6); time.sleep(.5)
+        took.append(round((61 - g("bosshp")[0] - g("bossf")[0] / 256) / .61, 1))
+    check("less in each stage", all(a > b for a, b in zip(took, took[1:])), took); check("the last one, 5 % at most", 0 < took[7] <= 5)
+try: time.sleep(1); dict(powers=powers, tiles=tiles, guards=guards, walls=walls, frost=frost, again=again, best=best, rain=rain, boulder=boulder, mage=mage, slay=slay)[sys.argv[1]]()
 finally: zx.close()
 print("PASS" if not fails else f"{fails} FAILED"); sys.exit(bool(fails))

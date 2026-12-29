@@ -55,6 +55,8 @@ K_RETURN equ 3
 K_FX    equ 4
 K_BOLT  equ 5
 K_SOUL  equ 6
+BLOW    equ 9                           ; the blast of a boulder; on the head, twice
+C_BLAST equ $72                         ; red on yellow, then yellow on red
 
         include "sizes.inc"
         org $4000
@@ -66,7 +68,7 @@ posts:  ds MAPROWS
 p_mix:  ds 8                            ; roaming enemies, drawn by lot
 p_roam: db 0                            ; how many
 p_light: db 0                           ; updates a point of light lasts
-p_wait: db 0                            ; more updates between two attacks
+p_wait: db 0                            ; more updates between two attacks, or less (signed)
 p_hard: db 0                            ; added to every blow
 p_dmg:  dw 0                            ; what a point of damage does to the boss, of 256
 b_w:    db 0                            ; the boss: cells, colour, last x
@@ -122,7 +124,7 @@ new_game:
         ld bc,2
         ld (hl),0
         ldir
-        ld a,3
+        ld a,2
         ld (lives),a
         xor a
         ld (souls),a
@@ -474,7 +476,9 @@ post:   ld a,(ix+2)
         ld (ix+12),6
         call rnd
         and 15
-        add a,22
+        add a,14
+        ld hl,p_wait
+        add a,(hl)
         ld (ix+10),a
         ret
 .rise:  ld a,(ix+2)
@@ -600,7 +604,11 @@ powers: ld hl,flash
 .death: ld a,5
         ld (flash),a
         ld (deatht),a
-        ld a,8                          ; the powers only scratch a boss
+        ld a,(stage)                    ; the powers only scratch a boss, this one less in each stage:
+        cpl                             ; 8, 7, 6, 5, 4, 3, 3, 2
+        add a,9
+        cp 3
+        adc a,0
         ld (bdam),a
         ld hl,slay
         jp foes
@@ -901,7 +909,10 @@ a_horse: ld (ix+9),2                    ; gallops at him and throws an axe
         ld (ix+10),14
         ld a,T_AXE
         jr aimed
-a_mage: call source                     ; an orb that turns after him
+a_mage: call rnd                        ; a fast ball of fire, or an orb that turns after him
+        rra
+        jp c,fireball
+        call source
         call aim
         ld a,T_ORB
         ld (s_type),a
@@ -1134,16 +1145,16 @@ shotdef: db K_BOLT,8,16,0,$46             ; short range, as in Commando
         db K_SOUL,1,90,0,$47            ; soul
 
 ; --- the boss: scripts of patterns, pairs pattern and shot --------------------------------
-P_FAN3  equ 1
+P_WALL  equ 1                           ; up to LOB, the heavy ones: a longer rest after them
 P_FAN5  equ 2
 P_RING  equ 3
 P_SPIRAL equ 4
 P_RAIN  equ 5
 P_BURST equ 6
-P_PAIR  equ 7
+P_LOB   equ 7
 P_CHARGE equ 8
-P_LOB   equ 9
-P_WALL  equ 10
+P_PAIR  equ 9
+P_FAN3  equ 10
 P_THROW equ 11
 scripts: dw .garmr,.starkadr,.julebukk,.gullveig,.jormungandr,.volundr,.baldr,.emperor
 .garmr: db P_FAN3,T_FLAME, P_CHARGE,0, 0
@@ -1273,10 +1284,6 @@ boss:   ld a,(frozen)
         jp launch
 .idle:  dec (ix+8)
         ret nz
-        call rnd
-        and 15
-        add a,42
-        ld (ix+8),a
         ld hl,(bptr)
         ld a,(hl)
         or a
@@ -1289,6 +1296,17 @@ boss:   ld a,(frozen)
         inc hl
         ld (bptr),hl
         ld b,a
+        call rnd
+        and 15
+        ld e,a
+        ld a,b
+        cp P_LOB+1
+        ld a,42
+        jr c,.rest
+        ld a,(p_wait)
+        add a,30
+.rest:  add a,e
+        ld (ix+8),a
         ld a,c
         ld (btype),a
         ld (s_type),a
@@ -1532,8 +1550,8 @@ reload: ld l,(ix+0)                     ; until the next attack
         call rnd
         and 31
         cp (hl)
-        jr c,$+3
-        rrca
+        jr c,$+4
+        srl a
         add a,(hl)
         ld hl,p_wait
         add a,(hl)
@@ -1542,7 +1560,7 @@ reload: ld l,(ix+0)                     ; until the next attack
 slows:  db 1,1,1,0,3
 hits:   db 1,1,2,3,5
 ;       lancer, archer, mage, rider, catapult (in its own steps)
-waits:  db 34,16,24,46,9
+waits:  db 26,14,18,34,10
 
 ; what the boss leaves uncovered since it was drawn on this screen, HL = its rectangle there
 boss_edges: ld b,(hl)
@@ -1987,7 +2005,7 @@ demo:   db 0
 cast:   db 0                            ; power to invoke, 1 to 6
 pcount: ds 6
 event:  db 0                            ; 1 the boss is dead, 2 so is the wizard, 3 the stage again
-lives:  db 3
+lives:  db 2
 souls:  db 0
 high_score: db 0,$50,0
 csrc:   dw cdim
@@ -2641,7 +2659,7 @@ shot:   inc (ix+5)
         dec (ix+4)
         jp z,.die
         cp K_FX
-        jp z,.col
+        jp z,.fx
         cp K_HOMING
         jr z,.home
         cp K_RETURN
@@ -2780,18 +2798,7 @@ shot:   inc (ix+5)
         jr nz,.col
         ld a,(ix+13)
         ld (ix+2),a
-        ld a,(objs+1)                   ; it falls: a wider box
-        sub (ix+1)
-        add a,14
-        cp 25
-        jr nc,.bst
-        ld a,(objs+2)
-        sub (ix+2)
-        add a,17
-        cp 25
-        ld a,9
-        call c,hurt
-.bst:   jp burst
+        jp falls
 .die:   ld (ix+0),255
         ret
 .fly:   ld l,(ix+6)
@@ -2809,6 +2816,9 @@ shot:   inc (ix+5)
         ld (ix+7),l
         ld (ix+2),h
         ret
+.fx:    ld a,(ix+15)
+        cp C_BLAST
+        jp z,blast
 .col:   ld a,(ix+15)
         ld bc,$0202
         jp paint
@@ -4234,6 +4244,73 @@ clit:   ds WROWS*32
 buffer: ds 2*9*48
         ALIGN 256
 ring:   ds 32*WH
+
+; --- the last of the attacks, here for want of room -----------------------------------------
+; the mage IX throws a fireball, twice as fast as the flames of a boss
+fireball:
+        ld a,T_FLAME
+        call aimed
+        ret c
+        sla (iy+8)
+        rl (iy+9)
+        sla (iy+10)
+        rl (iy+11)
+        ret
+; the boulder IX lands
+falls:
+        ld a,(objs+1)                   ; how far from him, the larger of both ways
+        add a,2
+        sub (ix+1)
+        jr nc,$+4
+        neg
+        ld e,a
+        ld a,(objs+2)
+        add a,5
+        sub (ix+2)
+        jr nc,$+4
+        neg
+        cp e
+        jr nc,$+3
+        ld a,e
+        cp 13
+        ld e,BLOW*2+1                   ; on him (P_HARD, 1 where there are boulders, comes on top)
+        jr c,.hit
+        cp 25                           ; on a tile next to his: half
+        jr nc,.bst
+        ld e,BLOW
+.hit:   ld a,e
+        call hurt
+.bst:   ld a,SFX_BLAST
+        call sfx
+        call burst
+        ld (ix+15),C_BLAST
+        ret
+; what is left of it, for a moment: its tile and the eight around it
+blast:
+        ld b,(ix+1)
+        ld c,(ix+2)
+        push bc
+        ld a,b
+        sub 16
+        jr nc,$+3
+        xor a
+        ld (ix+1),a
+        ld a,c
+        sub 16
+        cp 32
+        jr nc,$+4
+        ld a,32
+        ld (ix+2),a
+        bit 0,(ix+4)
+        ld a,C_BLAST
+        jr z,$+4
+        ld a,$56
+        ld bc,$0606
+        call paint
+        pop bc
+        ld (ix+1),b
+        ld (ix+2),c
+        ret
 ldi32:  DUP 32
         ldi
         EDUP

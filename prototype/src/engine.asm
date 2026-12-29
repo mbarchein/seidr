@@ -1665,7 +1665,7 @@ hud:    ld a,(busy)                     ; not in an update with all the colours 
         ld a,(glow)
         ld c,a
         ld b,5
-        ld de,WROWS*256+256+10
+        ld de,WROWS*256+256+9
         call bar
         ld a,(arena)
         or a
@@ -1709,78 +1709,22 @@ hud:    ld a,(busy)                     ; not in an update with all the colours 
         ret nc
 .high:  ld de,WROWS*256+10
         ld bc,high_score
-.six:   push bc                         ; digits two a cell from the half cell 1
+.six:   push bc                         ; digits two a cell, from a whole cell
         call scradr
         inc h
         inc h
         pop de
+        ld b,3
+.two:   push bc
+        push de
         ld a,(de)
-        ld (.d0),a
+        ld b,a
+        call digits
+        pop de
+        pop bc
         inc de
-        ld a,(de)
-        ld (.d1),a
-        inc de
-        ld a,(de)
-        ld (.d2),a
-.d0 equ $+1
-        ld a,0
-        ld c,a
-        rrca
-        rrca
-        rrca
-        rrca
-        and 15
-        or $F0
-        ld b,a
-        call digits
-.d1 equ $+1
-        ld a,0
-        ld b,c
-        ld c,a
-        rrca
-        rrca
-        rrca
-        rrca
-        ld d,a
-        ld a,b
-        ld b,d
-        rlca
-        rlca
-        rlca
-        rlca
-        and $F0
-        ld d,a
-        ld a,b
-        and 15
-        or d
-        ld b,a
-        call digits
-.d2 equ $+1
-        ld a,0
-        ld b,c
-        ld c,a
-        rrca
-        rrca
-        rrca
-        rrca
-        and 15
-        ld d,a
-        ld a,b
-        rlca
-        rlca
-        rlca
-        rlca
-        and $F0
-        or d
-        ld b,a
-        call digits
-        ld a,c
-        rlca
-        rlca
-        rlca
-        rlca
-        or 15
-        ld b,a
+        djnz .two
+        ret
 digits: push hl                         ; digits of B at HL, F is a blank
         push bc
         ld a,b

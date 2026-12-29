@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """build.py CLIPS TRAILER.mp4: the web page of the game in site/public, from the build of the game. CLIPS: see tools/promo/record.py.
-build.py page: only the page, its style and its script.
+build.py page: only the page, its style and its script. build.py game: these, and the game (make game).
 What it writes is kept in git, so that the image can be made (docker build site) without the emulator."""
 import html, os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); OUT = os.path.join(HERE, "public")
 sys.path[:0] = [os.path.join(ROOT, "tools/promo"), os.path.join(ROOT, "prototype/tools")]
 import art, stages, trailer as T
-ALL = sys.argv[1] != "page"
+ALL = sys.argv[1] not in ("page", "game")
 if ALL: CLIPS, VIDEO = sys.argv[1:3]; T.CLIPS = CLIPS
-REL = "1"; URL = os.environ.get("SITE_URL", "https://mbarchein.itch.io/seidr/"); CODE = "https://github.com/mbarchein/seidr"; YOUTUBE = "https://www.youtube.com/watch?v=Thgc_ZCcoZ8"
+REL = open(os.path.join(ROOT, "prototype/VERSION")).read().strip(); URL = os.environ.get("SITE_URL", "https://mbarchein.itch.io/seidr/"); CODE = "https://github.com/mbarchein/seidr"; YOUTUBE = "https://www.youtube.com/watch?v=Thgc_ZCcoZ8"
 e = html.escape; path = lambda *p: os.path.join(OUT, *p)
 if ALL: shutil.rmtree(OUT, ignore_errors=True); os.makedirs(path("img"))
 for f in ("style.css", "play.js"): shutil.copy(os.path.join(HERE, f), path(f))
@@ -63,6 +63,8 @@ if ALL:
     shutil.copy(os.path.join(ROOT, "gallery/files/promo_poster.png"), path("img/poster.png"))
     G = os.path.join(ROOT, "prototype/build/game"); shutil.copy(f"{G}/seidr.tap", path("seidr.tap")); shutil.copy(f"{G}/game.sna", path("game.sna")); shutil.copy(VIDEO, path("trailer.mp4"))
     shutil.copytree(os.path.join(ROOT, "gallery/emu/jsspeccy"), path("jsspeccy"), ignore=shutil.ignore_patterns(".DS_Store"))
+if sys.argv[1] == "game":
+    for f in ("seidr.tap", "game.sna"): shutil.copyfile(os.path.join(ROOT, "prototype/build/game", f), path(f))
 b = lambda pic: [[c == "#" for c in r.ljust(8)] for r in pic]
 ICON = {k: grid_svg(b(v), CSSCOL[art.PCOL[k]], cls="icon") for k, v in art.PICON.items()}; ICON["life"] = grid_svg(b(art.HEART), CSSCOL[2], cls="icon"); ICON["soul"] = grid_svg(b(art.GHOST), CSSCOL[7], cls="icon")
 TILE = {n: grid_svg([[bool(c) for c in r] for r in pic], CSSCOL[ink & 7], cls="tile") for n, pic, ink, *_ in art.EXTRA}
@@ -82,7 +84,7 @@ key = lambda k, wide="": f'<kbd class="{wide}">{k}</kbd>'
 stage = "".join(f"""<article>{moving(f"stage{k + 1}", f"Stage {k + 1}, {low(n)}, in play")}{moving(f"boss{k + 1}", f"{NAME[k]}, the boss of stage {k + 1}")}
 <div><h3>{k + 1}. {low(n)}</h3><p class="lore">{e(sentence(LORE[k]))}</p><p>{ABOUT[k]}</p><p><b>{NAME[k]}.</b> {BOSS[k]}</p></div></article>""" for k, (n, *_) in enumerate(stages.STAGES))
 power = "".join(f'<li>{moving(c, n + ", in play")}<div>{key(i + 1)}{ICON[k]}<h3>{n}</h3><p>{d}</p></div></li>' for i, (k, c, n, d) in enumerate(POWER))
-THINGS = [(ICON["soul"], "Souls", "Each enemy that falls leaves one. It drifts towards you for about five seconds and feeds your light."), (ICON["life"], "Lives", "You begin with three. A hundred souls grant another."),
+THINGS = [(ICON["soul"], "Souls", "Each enemy that falls leaves one. It drifts towards you for about five seconds and feeds your light."), (ICON["life"], "Lives", "You begin with two. A hundred souls grant another."),
           (TILE["bread"], "Bread", "Restores about a fifth of your life."), (TILE["apple"], "Apple of Idunn", "Restores more than two fifths."), (TILE["fire"], "Runestones", "Each one adds a charge of the power it shows, up to nine."),
           (TILE["parapet"], "Parapets", "Someone crouches behind. A guard who is down cannot be wounded: wait for the head."), (TILE["spikes"], "Spikes", "They wound whoever steps on them."), (TILE["plate"], "Dart plate", "Two arrows, one from each side. Once."), (TILE["snare"], "Snare", "Holds you for about a second. Once.")]
 things = "".join(f"<li>{i}<div><h3>{n}</h3><p>{d}</p></div></li>" for i, n, d in THINGS)

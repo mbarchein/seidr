@@ -1,6 +1,7 @@
 # The web page of Seiðr: static files, no privileges, port 8080.
 FROM nginxinc/nginx-unprivileged:stable-alpine
-LABEL org.opencontainers.image.title="Seiðr" org.opencontainers.image.description="A game for the ZX Spectrum 128K, to play in the browser" org.opencontainers.image.source="https://github.com/mbarchein/seidr" org.opencontainers.image.version="rel-1"
+ARG REL=dev
+LABEL org.opencontainers.image.title="Seiðr" org.opencontainers.image.description="A game for the ZX Spectrum 128K, to play in the browser" org.opencontainers.image.source="https://github.com/mbarchein/seidr" org.opencontainers.image.version="rel-$REL"
 # one worker is plenty, and all fits in 32 MB
 USER root
 RUN sed -i -E 's/^worker_processes .*/worker_processes 1;/; s/worker_connections .*/worker_connections 512;/' /etc/nginx/nginx.conf && nginx -t 2>/dev/null; grep -q '^worker_processes 1;' /etc/nginx/nginx.conf
